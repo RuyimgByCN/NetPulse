@@ -1,0 +1,43 @@
+# NetPulse
+
+极致低内存、高性能的 macOS 原生菜单栏实时网速与应用流量监控工具。
+
+底层采集与 SQLite 存储使用 **C 语言（`CNetCore`）** 实现，界面使用 **纯 AppKit + CoreGraphics + CoreText** 构建，零 SwiftUI / 第三方依赖，常驻真实内存（Physical Footprint）实测仅 **~14 MB**。
+
+## 核心特性
+
+- **常驻菜单栏实时网速**：双行等宽数字直绘（CoreText），支持字节（`KB/s` / `MB/s`）与比特（`Kbps` / `Mbps`）单位切换、紧凑模式、空闲淡显、高流量颜色高亮。
+- **常开代理 / VPN 精准不翻倍**：
+  - 全局网速通过 `sysctl(NET_RT_IFLIST2)` 读取 64 位物理网卡计数器，默认过滤 `lo*`、`utun*`、`feth*`、`awdl*` 等虚拟接口，开启系统代理或 TUN 模式不重复计数。
+  - 自动识别代理内核进程（`verge-mihomo`、`clash`、`mihomo`、`surge`、`sing-box`、`zerotier-one` 等）并隔离标记，支持右键应用行一键标记/取消代理。
+- **单应用实时速率与流量追踪**：托管 `/usr/bin/nettop`（PTY 行缓冲流式采集），支持按 **总量 / 下行 / 上行** 排序、隐藏系统/代理进程、一键开关应用追踪。
+- **24 小时数据用量与历史统计**：SQLite WAL 按小时聚合落盘；主面板展示今日 24H 上传/下载柱状图与总量，独立历史统计窗口支持点击柱状图时段下钻与 CSV 导出。
+- **按需出口 IP 与延迟检测**：面板展开隐私信息时按需查询当前公网出口 IP、地区与延迟，后台零轮询。
+- **每日 / 每月流量配额提醒**：达到设定上限的 80% / 100% 时发送原生 macOS 通知。
+- **覆盖更新友好**：新版本启动时自动优雅退出旧实例，防止多开与双图标。
+
+## 下载与安装
+
+前往 [Releases](https://github.com/RuyimgByCN/NetPulse/releases) 下载对应架构的 DMG 安装包：
+
+- `NetPulse-universal.dmg`：通用架构（Apple Silicon + Intel）
+- `NetPulse-arm64.dmg`：仅 Apple Silicon（M 系列）
+- `NetPulse-x86_64.dmg`：仅 Intel Mac
+
+将 `NetPulse.app` 拖入「应用程序」即可使用。由于采用本地 ad-hoc 签名，首次打开若遇到系统提示“无法验证开发者”或“已损坏”，可执行一次：
+
+```bash
+xattr -cr /Applications/NetPulse.app
+```
+
+## 从源码构建
+
+环境要求：macOS 13.0+，Xcode / Swift 5.10+。
+
+```bash
+# 运行 C 核心单元测试
+swift test
+
+# 生成图标并打包 universal / arm64 / x86_64 三个 DMG 到 dist/
+./scripts/build_app.sh
+```
