@@ -53,7 +53,7 @@ final class AppIconCache {
 }
 
 @MainActor
-private final class AppTrafficRowView: NSTableCellView {
+final class AppTrafficRowView: NSTableCellView {
     private let iconView = NSImageView()
     private let nameLabel = NSTextField(labelWithString: "")
     private let badgeLabel = NSTextField(labelWithString: "代理")
@@ -235,6 +235,14 @@ final class PopoverViewController: NSViewController, NSTableViewDataSource, NSTa
     private let privacyToggleBtn = NSButton(title: "•••", target: nil, action: nil)
     private let probeRefreshBtn = NSButton()
     private let pauseBtn = NSButton()
+    private let headerDetailStack = NSStackView()
+    private let probingLabel = NSTextField(labelWithString: "检测出口中...")
+    private let directExitRow = NSStackView()
+    private let directBadge = NSTextField(labelWithString: "正常出口")
+    private let directExitLabel = NSTextField(labelWithString: "")
+    private let proxyExitRow = NSStackView()
+    private let proxyBadge = NSTextField(labelWithString: "代理出口")
+    private let proxyExitLabel = NSTextField(labelWithString: "")
 
     // Upload Row
     private let upValueLabel = NSTextField(labelWithString: "0")
@@ -275,7 +283,7 @@ final class PopoverViewController: NSViewController, NSTableViewDataSource, NSTa
     private let rowMenuHandler = AppRowContextMenuHandler()
 
     override func loadView() {
-        let effect = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: 356, height: 590))
+        let effect = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: 356, height: 620))
         effect.material = .popover
         effect.blendingMode = .behindWindow
         effect.state = .active
@@ -325,6 +333,8 @@ final class PopoverViewController: NSViewController, NSTableViewDataSource, NSTa
         privacyTextLabel.font = .systemFont(ofSize: 12.5, weight: .regular)
         privacyTextLabel.textColor = .secondaryLabelColor
         privacyTextLabel.lineBreakMode = .byTruncatingTail
+        privacyTextLabel.maximumNumberOfLines = 1
+        privacyTextLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         privacyToggleBtn.translatesAutoresizingMaskIntoConstraints = false
         privacyToggleBtn.isBordered = false
@@ -332,6 +342,8 @@ final class PopoverViewController: NSViewController, NSTableViewDataSource, NSTa
         privacyToggleBtn.layer?.backgroundColor = NSColor.quaternaryLabelColor.withAlphaComponent(0.28).cgColor
         privacyToggleBtn.layer?.cornerRadius = 8
         privacyToggleBtn.font = .systemFont(ofSize: 10, weight: .bold)
+        privacyToggleBtn.setContentHuggingPriority(.required, for: .horizontal)
+        privacyToggleBtn.setContentCompressionResistancePriority(.required, for: .horizontal)
         privacyToggleBtn.target = self
         privacyToggleBtn.action = #selector(togglePrivacy)
 
@@ -339,9 +351,83 @@ final class PopoverViewController: NSViewController, NSTableViewDataSource, NSTa
         probeRefreshBtn.isBordered = false
         probeRefreshBtn.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: "检测出口 IP 与延迟")
         probeRefreshBtn.contentTintColor = .secondaryLabelColor
+        probeRefreshBtn.setContentHuggingPriority(.required, for: .horizontal)
+        probeRefreshBtn.setContentCompressionResistancePriority(.required, for: .horizontal)
         probeRefreshBtn.target = self
         probeRefreshBtn.action = #selector(refreshProbeClicked)
         probeRefreshBtn.isHidden = bridge.isPrivacyHidden
+
+        let localInfoRow = NSStackView(views: [privacyTextLabel, privacyToggleBtn, probeRefreshBtn])
+        localInfoRow.translatesAutoresizingMaskIntoConstraints = false
+        localInfoRow.orientation = .horizontal
+        localInfoRow.alignment = .centerY
+        localInfoRow.spacing = 6
+        localInfoRow.detachesHiddenViews = true
+
+        probingLabel.translatesAutoresizingMaskIntoConstraints = false
+        probingLabel.font = .systemFont(ofSize: 11.5, weight: .regular)
+        probingLabel.textColor = .secondaryLabelColor
+        probingLabel.isHidden = true
+
+        directBadge.translatesAutoresizingMaskIntoConstraints = false
+        directBadge.font = .systemFont(ofSize: 9.5, weight: .semibold)
+        directBadge.textColor = NetPulseColors.downloadGreen
+        directBadge.wantsLayer = true
+        directBadge.layer?.backgroundColor = NetPulseColors.downloadGreen.withAlphaComponent(0.14).cgColor
+        directBadge.layer?.cornerRadius = 4
+        directBadge.alignment = .center
+        directBadge.setContentHuggingPriority(.required, for: .horizontal)
+        directBadge.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        directExitLabel.translatesAutoresizingMaskIntoConstraints = false
+        directExitLabel.font = .monospacedDigitSystemFont(ofSize: 11.5, weight: .regular)
+        directExitLabel.textColor = .secondaryLabelColor
+        directExitLabel.lineBreakMode = .byTruncatingTail
+        directExitLabel.maximumNumberOfLines = 1
+        directExitLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        directExitRow.translatesAutoresizingMaskIntoConstraints = false
+        directExitRow.orientation = .horizontal
+        directExitRow.alignment = .centerY
+        directExitRow.spacing = 6
+        directExitRow.addArrangedSubview(directBadge)
+        directExitRow.addArrangedSubview(directExitLabel)
+        directExitRow.isHidden = true
+
+        proxyBadge.translatesAutoresizingMaskIntoConstraints = false
+        proxyBadge.font = .systemFont(ofSize: 9.5, weight: .semibold)
+        proxyBadge.textColor = .systemOrange
+        proxyBadge.wantsLayer = true
+        proxyBadge.layer?.backgroundColor = NSColor.systemOrange.withAlphaComponent(0.14).cgColor
+        proxyBadge.layer?.cornerRadius = 4
+        proxyBadge.alignment = .center
+        proxyBadge.setContentHuggingPriority(.required, for: .horizontal)
+        proxyBadge.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        proxyExitLabel.translatesAutoresizingMaskIntoConstraints = false
+        proxyExitLabel.font = .monospacedDigitSystemFont(ofSize: 11.5, weight: .regular)
+        proxyExitLabel.textColor = .secondaryLabelColor
+        proxyExitLabel.lineBreakMode = .byTruncatingTail
+        proxyExitLabel.maximumNumberOfLines = 1
+        proxyExitLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        proxyExitRow.translatesAutoresizingMaskIntoConstraints = false
+        proxyExitRow.orientation = .horizontal
+        proxyExitRow.alignment = .centerY
+        proxyExitRow.spacing = 6
+        proxyExitRow.addArrangedSubview(proxyBadge)
+        proxyExitRow.addArrangedSubview(proxyExitLabel)
+        proxyExitRow.isHidden = true
+
+        headerDetailStack.translatesAutoresizingMaskIntoConstraints = false
+        headerDetailStack.orientation = .vertical
+        headerDetailStack.alignment = .leading
+        headerDetailStack.spacing = 4
+        headerDetailStack.detachesHiddenViews = true
+        headerDetailStack.addArrangedSubview(localInfoRow)
+        headerDetailStack.addArrangedSubview(probingLabel)
+        headerDetailStack.addArrangedSubview(directExitRow)
+        headerDetailStack.addArrangedSubview(proxyExitRow)
 
         pauseBtn.translatesAutoresizingMaskIntoConstraints = false
         pauseBtn.isBordered = false
@@ -504,7 +590,7 @@ final class PopoverViewController: NSViewController, NSTableViewDataSource, NSTa
         quitBtn.controlSize = .small
 
         for v in [
-            networkTagLabel, ifaceTitleLabel, privacyTextLabel, privacyToggleBtn, probeRefreshBtn, pauseBtn,
+            networkTagLabel, ifaceTitleLabel, headerDetailStack, pauseBtn,
             upValueLabel, upUnitLabel, upSubLabel, upSparkline, div1,
             downValueLabel, downUnitLabel, downSubLabel, downSparkline, div2,
             usageTitleLabel, up24Bars, down24Bars, up24Title, down24Title, up24TotalLabel, down24TotalLabel,
@@ -527,22 +613,27 @@ final class PopoverViewController: NSViewController, NSTableViewDataSource, NSTa
             pauseBtn.widthAnchor.constraint(equalToConstant: 44),
             pauseBtn.heightAnchor.constraint(equalToConstant: 26),
 
-            privacyTextLabel.topAnchor.constraint(equalTo: ifaceTitleLabel.bottomAnchor, constant: 2),
-            privacyTextLabel.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: sidePad),
+            headerDetailStack.topAnchor.constraint(equalTo: ifaceTitleLabel.bottomAnchor, constant: 3),
+            headerDetailStack.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: sidePad),
+            headerDetailStack.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -sidePad),
 
-            privacyToggleBtn.centerYAnchor.constraint(equalTo: privacyTextLabel.centerYAnchor),
-            privacyToggleBtn.leadingAnchor.constraint(equalTo: privacyTextLabel.trailingAnchor, constant: 8),
+            privacyTextLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 268),
             privacyToggleBtn.widthAnchor.constraint(equalToConstant: 28),
             privacyToggleBtn.heightAnchor.constraint(equalToConstant: 16),
 
-            probeRefreshBtn.centerYAnchor.constraint(equalTo: privacyTextLabel.centerYAnchor),
-            probeRefreshBtn.leadingAnchor.constraint(equalTo: privacyToggleBtn.trailingAnchor, constant: 6),
-            probeRefreshBtn.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -sidePad),
             probeRefreshBtn.widthAnchor.constraint(equalToConstant: 16),
             probeRefreshBtn.heightAnchor.constraint(equalToConstant: 16),
 
+            directBadge.widthAnchor.constraint(equalToConstant: 48),
+            directBadge.heightAnchor.constraint(equalToConstant: 15),
+            directExitLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 270),
+
+            proxyBadge.widthAnchor.constraint(equalToConstant: 48),
+            proxyBadge.heightAnchor.constraint(equalToConstant: 15),
+            proxyExitLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 270),
+
             // Upload row
-            upValueLabel.topAnchor.constraint(equalTo: privacyTextLabel.bottomAnchor, constant: 14),
+            upValueLabel.topAnchor.constraint(equalTo: headerDetailStack.bottomAnchor, constant: 12),
             upValueLabel.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: sidePad),
 
             upUnitLabel.firstBaselineAnchor.constraint(equalTo: upValueLabel.firstBaselineAnchor),
@@ -662,25 +753,51 @@ final class PopoverViewController: NSViewController, NSTableViewDataSource, NSTa
 
         if bridge.isPaused {
             privacyTextLabel.stringValue = "已暂停"
+            privacyTextLabel.toolTip = nil
             probeRefreshBtn.isHidden = true
+            probingLabel.isHidden = true
+            directExitRow.isHidden = true
+            proxyExitRow.isHidden = true
         } else if bridge.isPrivacyHidden {
             privacyTextLabel.stringValue = "已隐藏"
+            privacyTextLabel.toolTip = nil
             probeRefreshBtn.isHidden = true
+            probingLabel.isHidden = true
+            directExitRow.isHidden = true
+            proxyExitRow.isHidden = true
         } else {
             probeRefreshBtn.isHidden = false
-            var parts = [ip, ifaceBSD].filter { !$0.isEmpty }
+            let parts = [ip, ifaceBSD].filter { !$0.isEmpty }
+            let localText = parts.isEmpty ? "未连接" : parts.joined(separator: " · ")
+            privacyTextLabel.stringValue = localText
+            privacyTextLabel.toolTip = localText
+
             if isProbing {
-                parts.append("检测出口中...")
+                probingLabel.isHidden = false
+                directExitRow.isHidden = true
+                proxyExitRow.isHidden = true
             } else if let probe = lastProbeResult {
-                if !probe.publicIP.isEmpty {
-                    let geo = probe.region.isEmpty ? probe.publicIP : "\(probe.publicIP) (\(probe.region))"
-                    parts.append("出口 \(geo)")
+                probingLabel.isHidden = true
+
+                directBadge.stringValue = probe.isProxyActive ? "正常出口" : "公网出口"
+                let directText = formatEndpoint(probe.direct)
+                directExitLabel.stringValue = directText
+                directExitLabel.toolTip = directText
+                directExitRow.isHidden = false
+
+                if probe.isProxyActive, let proxyInfo = probe.proxy {
+                    let proxyText = formatEndpoint(proxyInfo)
+                    proxyExitLabel.stringValue = proxyText
+                    proxyExitLabel.toolTip = proxyText
+                    proxyExitRow.isHidden = false
+                } else {
+                    proxyExitRow.isHidden = true
                 }
-                if let ms = probe.latencyMs {
-                    parts.append("\(ms)ms")
-                }
+            } else {
+                probingLabel.isHidden = true
+                directExitRow.isHidden = true
+                proxyExitRow.isHidden = true
             }
-            privacyTextLabel.stringValue = parts.isEmpty ? "未连接" : parts.joined(separator: " · ")
         }
 
         let upSplit = Formatters.splitSpeed(bridge.isPaused ? 0 : snap.tx_bps)
@@ -784,6 +901,18 @@ final class PopoverViewController: NSViewController, NSTableViewDataSource, NSTa
     @objc private func refreshProbeClicked() {
         guard !bridge.isPrivacyHidden, !bridge.isPaused else { return }
         runNetworkProbe()
+    }
+
+    private func formatEndpoint(_ info: NetworkEndpointInfo) -> String {
+        var parts: [String] = []
+        if !info.ip.isEmpty {
+            let geo = info.region.isEmpty ? info.ip : "\(info.ip) (\(info.region))"
+            parts.append(geo)
+        }
+        if let ms = info.latencyMs {
+            parts.append("\(ms)ms")
+        }
+        return parts.isEmpty ? "检测失败" : parts.joined(separator: " · ")
     }
 
     private func runNetworkProbe() {

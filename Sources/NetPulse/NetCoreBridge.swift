@@ -39,6 +39,30 @@ enum AppSortMode: Int {
     }
 }
 
+enum FloatingAppSortMode: Int {
+    case speed = 0
+    case total = 1
+    case download = 2
+    case upload = 3
+
+    static func sort(_ items: inout [AppTrafficItem], mode: FloatingAppSortMode) {
+        switch mode {
+        case .speed:
+            items.sort { a, b in
+                if a.totalSpeed != b.totalSpeed { return a.totalSpeed > b.totalSpeed }
+                if a.totalBytes != b.totalBytes { return a.totalBytes > b.totalBytes }
+                return a.appName.localizedCaseInsensitiveCompare(b.appName) == .orderedAscending
+            }
+        case .total:
+            AppSortMode.sort(&items, mode: .total, groupProxyAtBottom: false)
+        case .download:
+            AppSortMode.sort(&items, mode: .download, groupProxyAtBottom: false)
+        case .upload:
+            AppSortMode.sort(&items, mode: .upload, groupProxyAtBottom: false)
+        }
+    }
+}
+
 struct AppTrafficItem {
     let appKey: String
     let appName: String
@@ -98,6 +122,13 @@ final class NetCoreBridge {
         static let dailyQuotaGB = "np_daily_quota_gb"
         static let monthlyQuotaGB = "np_monthly_quota_gb"
         static let lastQuotaNotifyMap = "np_last_quota_notify_map"
+        static let showMenuBarSpeed = "np_show_menu_bar_speed"
+        static let showStatusBarArrows = "np_show_status_bar_arrows"
+        static let showFloatingWindow = "np_show_floating_window"
+        static let floatingWindowPosX = "np_floating_window_x"
+        static let floatingWindowPosY = "np_floating_window_y"
+        static let floatingWindowHasPos = "np_floating_window_has_pos"
+        static let floatingAppSortMode = "np_floating_app_sort_mode"
     }
 
     private var ifSampler: OpaquePointer?
@@ -249,6 +280,65 @@ final class NetCoreBridge {
         }
         set {
             UserDefaults.standard.set(newValue.rawValue, forKey: Keys.appSortMode)
+        }
+    }
+
+    var showMenuBarSpeed: Bool {
+        get {
+            if UserDefaults.standard.object(forKey: Keys.showMenuBarSpeed) == nil {
+                return true
+            }
+            return UserDefaults.standard.bool(forKey: Keys.showMenuBarSpeed)
+        }
+        set {
+            UserDefaults.standard.set(newValue, forKey: Keys.showMenuBarSpeed)
+            onPreferencesChanged?()
+        }
+    }
+
+    var showStatusBarArrows: Bool {
+        get { UserDefaults.standard.bool(forKey: Keys.showStatusBarArrows) }
+        set {
+            UserDefaults.standard.set(newValue, forKey: Keys.showStatusBarArrows)
+            onPreferencesChanged?()
+            onInterfaceTick?(latestSnapshot)
+        }
+    }
+
+    var showFloatingWindow: Bool {
+        get { UserDefaults.standard.bool(forKey: Keys.showFloatingWindow) }
+        set {
+            UserDefaults.standard.set(newValue, forKey: Keys.showFloatingWindow)
+            onPreferencesChanged?()
+        }
+    }
+
+    var floatingWindowOrigin: NSPoint? {
+        get {
+            guard UserDefaults.standard.bool(forKey: Keys.floatingWindowHasPos) else {
+                return nil
+            }
+            let x = UserDefaults.standard.double(forKey: Keys.floatingWindowPosX)
+            let y = UserDefaults.standard.double(forKey: Keys.floatingWindowPosY)
+            return NSPoint(x: x, y: y)
+        }
+        set {
+            if let origin = newValue {
+                UserDefaults.standard.set(Double(origin.x), forKey: Keys.floatingWindowPosX)
+                UserDefaults.standard.set(Double(origin.y), forKey: Keys.floatingWindowPosY)
+                UserDefaults.standard.set(true, forKey: Keys.floatingWindowHasPos)
+            } else {
+                UserDefaults.standard.set(false, forKey: Keys.floatingWindowHasPos)
+            }
+        }
+    }
+
+    var floatingAppSortMode: FloatingAppSortMode {
+        get {
+            FloatingAppSortMode(rawValue: UserDefaults.standard.integer(forKey: Keys.floatingAppSortMode)) ?? .speed
+        }
+        set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: Keys.floatingAppSortMode)
         }
     }
 

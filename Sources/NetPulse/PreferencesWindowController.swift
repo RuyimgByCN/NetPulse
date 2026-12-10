@@ -6,10 +6,13 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     var onClose: (() -> Void)?
 
     private let launchAtLoginCheck = NSButton(checkboxWithTitle: "登录 macOS 时自动启动 NetPulse", target: nil, action: nil)
-    private let compactUnitCheck = NSButton(checkboxWithTitle: "菜单栏使用紧凑单位（K/s、M/s 或 Kb、Mb）", target: nil, action: nil)
+    private let showMenuBarCheck = NSButton(checkboxWithTitle: "显示顶部菜单栏网速", target: nil, action: nil)
+    private let showStatusBarArrowsCheck = NSButton(checkboxWithTitle: "显示状态栏上下行图标（↑ / ↓）", target: nil, action: nil)
+    private let showFloatingCheck = NSButton(checkboxWithTitle: "显示桌面悬浮窗网速（点击显示应用列表，可拖动）", target: nil, action: nil)
+    private let compactUnitCheck = NSButton(checkboxWithTitle: "使用紧凑速率单位（K/s、M/s 或 Kb、Mb）", target: nil, action: nil)
     private let bitsUnitCheck = NSButton(checkboxWithTitle: "使用比特速率单位（Kbps / Mbps）", target: nil, action: nil)
-    private let dimIdleCheck = NSButton(checkboxWithTitle: "空闲时淡显菜单栏网速", target: nil, action: nil)
-    private let highlightCheck = NSButton(checkboxWithTitle: "高流量高亮菜单栏（阈值 MB/s）:", target: nil, action: nil)
+    private let dimIdleCheck = NSButton(checkboxWithTitle: "空闲时淡显网速", target: nil, action: nil)
+    private let highlightCheck = NSButton(checkboxWithTitle: "高流量高亮网速（阈值 MB/s）:", target: nil, action: nil)
     private let highlightThresholdField = NSTextField()
     private let appTrackingCheck = NSButton(checkboxWithTitle: "启用 App 数据用量追踪（实时监控各应用流量）", target: nil, action: nil)
     private let privacyHiddenCheck = NSButton(checkboxWithTitle: "默认隐藏面板中的 IP 与出口信息", target: nil, action: nil)
@@ -22,7 +25,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
 
     convenience init() {
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 520, height: 590),
+            contentRect: NSRect(x: 0, y: 0, width: 520, height: 670),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -46,6 +49,18 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         launchAtLoginCheck.translatesAutoresizingMaskIntoConstraints = false
         launchAtLoginCheck.target = self
         launchAtLoginCheck.action = #selector(launchAtLoginToggled)
+
+        showMenuBarCheck.translatesAutoresizingMaskIntoConstraints = false
+        showMenuBarCheck.target = self
+        showMenuBarCheck.action = #selector(showMenuBarToggled)
+
+        showStatusBarArrowsCheck.translatesAutoresizingMaskIntoConstraints = false
+        showStatusBarArrowsCheck.target = self
+        showStatusBarArrowsCheck.action = #selector(showStatusBarArrowsToggled)
+
+        showFloatingCheck.translatesAutoresizingMaskIntoConstraints = false
+        showFloatingCheck.target = self
+        showFloatingCheck.action = #selector(showFloatingToggled)
 
         compactUnitCheck.translatesAutoresizingMaskIntoConstraints = false
         compactUnitCheck.target = self
@@ -150,7 +165,8 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         clearDBBtn.bezelStyle = .rounded
 
         for v in [
-            launchAtLoginCheck, compactUnitCheck, bitsUnitCheck, dimIdleCheck,
+            launchAtLoginCheck, showMenuBarCheck, showStatusBarArrowsCheck, showFloatingCheck,
+            compactUnitCheck, bitsUnitCheck, dimIdleCheck,
             highlightCheck, highlightThresholdField, appTrackingCheck, privacyHiddenCheck,
             ifaceTitle, ifaceModePopup, specificIfacePopup,
             proxyTitle, proxyTokensField, proxyHint,
@@ -164,7 +180,16 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
             launchAtLoginCheck.topAnchor.constraint(equalTo: root.topAnchor, constant: 18),
             launchAtLoginCheck.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
 
-            compactUnitCheck.topAnchor.constraint(equalTo: launchAtLoginCheck.bottomAnchor, constant: 8),
+            showMenuBarCheck.topAnchor.constraint(equalTo: launchAtLoginCheck.bottomAnchor, constant: 8),
+            showMenuBarCheck.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
+
+            showStatusBarArrowsCheck.topAnchor.constraint(equalTo: showMenuBarCheck.bottomAnchor, constant: 8),
+            showStatusBarArrowsCheck.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
+
+            showFloatingCheck.topAnchor.constraint(equalTo: showStatusBarArrowsCheck.bottomAnchor, constant: 8),
+            showFloatingCheck.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
+
+            compactUnitCheck.topAnchor.constraint(equalTo: showFloatingCheck.bottomAnchor, constant: 8),
             compactUnitCheck.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
 
             bitsUnitCheck.topAnchor.constraint(equalTo: compactUnitCheck.bottomAnchor, constant: 8),
@@ -240,8 +265,15 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         ])
     }
 
+    func reloadDisplayToggles() {
+        showMenuBarCheck.state = bridge.showMenuBarSpeed ? .on : .off
+        showStatusBarArrowsCheck.state = bridge.showStatusBarArrows ? .on : .off
+        showFloatingCheck.state = bridge.showFloatingWindow ? .on : .off
+    }
+
     private func loadValues() {
         launchAtLoginCheck.state = bridge.launchAtLoginEnabled ? .on : .off
+        reloadDisplayToggles()
         compactUnitCheck.state = bridge.compactStatusUnits ? .on : .off
         bitsUnitCheck.state = bridge.useBitsPerSecond ? .on : .off
         dimIdleCheck.state = bridge.dimIdleStatusBar ? .on : .off
@@ -289,6 +321,50 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
             alert.informativeText = "请先将 NetPulse.app 移入「应用程序」目录后再开启，或检查系统设置中的登录项权限。\n(\(error.localizedDescription))"
             alert.runModal()
         }
+    }
+
+    @objc private func showMenuBarToggled() {
+        let want = (showMenuBarCheck.state == .on)
+        if !want && !bridge.showFloatingWindow {
+            let alert = NSAlert()
+            alert.messageText = "至少需要保留一种网速显示方式"
+            alert.informativeText = "顶部菜单栏与桌面悬浮窗不能同时关闭，否则将无法从桌面打开主面板或偏好设置。"
+            alert.addButton(withTitle: "开启悬浮窗并关闭菜单栏")
+            alert.addButton(withTitle: "取消")
+            if alert.runModal() == .alertFirstButtonReturn {
+                bridge.showFloatingWindow = true
+                bridge.showMenuBarSpeed = false
+                reloadDisplayToggles()
+            } else {
+                showMenuBarCheck.state = .on
+            }
+            return
+        }
+        bridge.showMenuBarSpeed = want
+    }
+
+    @objc private func showStatusBarArrowsToggled() {
+        bridge.showStatusBarArrows = (showStatusBarArrowsCheck.state == .on)
+    }
+
+    @objc private func showFloatingToggled() {
+        let want = (showFloatingCheck.state == .on)
+        if !want && !bridge.showMenuBarSpeed {
+            let alert = NSAlert()
+            alert.messageText = "至少需要保留一种网速显示方式"
+            alert.informativeText = "顶部菜单栏与桌面悬浮窗不能同时关闭，否则将无法从桌面打开主面板或偏好设置。"
+            alert.addButton(withTitle: "开启菜单栏并关闭悬浮窗")
+            alert.addButton(withTitle: "取消")
+            if alert.runModal() == .alertFirstButtonReturn {
+                bridge.showMenuBarSpeed = true
+                bridge.showFloatingWindow = false
+                reloadDisplayToggles()
+            } else {
+                showFloatingCheck.state = .on
+            }
+            return
+        }
+        bridge.showFloatingWindow = want
     }
 
     @objc private func compactUnitsToggled() { bridge.compactStatusUnits = (compactUnitCheck.state == .on) }

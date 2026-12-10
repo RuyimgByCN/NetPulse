@@ -10,6 +10,7 @@ final class StatusBarView: NSView {
     private var paused = false
     private var dimIdle = false
     private var highlightThresholdBps: UInt64 = 0
+    private var showArrows = false
 
     private let ctFont: CTFont = NSFont.monospacedDigitSystemFont(ofSize: 9.5, weight: .medium) as CTFont
     private let pauseFont: CTFont = NSFont.systemFont(ofSize: 10, weight: .medium) as CTFont
@@ -40,7 +41,8 @@ final class StatusBarView: NSView {
         compact: Bool,
         useBits: Bool,
         dimIdle: Bool,
-        highlightThresholdBps: UInt64
+        highlightThresholdBps: UInt64,
+        showArrows: Bool
     ) {
         let newRx = Formatters.formatSpeed(rxBps, compact: compact, useBits: useBits)
         let newTx = Formatters.formatSpeed(txBps, compact: compact, useBits: useBits)
@@ -57,12 +59,14 @@ final class StatusBarView: NSView {
             newRxHigh != oldRxHigh ||
             newIdle != oldIdle ||
             dimIdle != self.dimIdle ||
-            highlightThresholdBps != self.highlightThresholdBps
+            highlightThresholdBps != self.highlightThresholdBps ||
+            showArrows != self.showArrows
 
         self.rxBps = rxBps
         self.txBps = txBps
         self.dimIdle = dimIdle
         self.highlightThresholdBps = highlightThresholdBps
+        self.showArrows = showArrows
         self.rxText = newRx
         self.txText = newTx
 
@@ -111,13 +115,17 @@ final class StatusBarView: NSView {
 
         let topBaseline: CGFloat = h - 9.0
         let bottomBaseline: CGFloat = 3.0
-        let valueX = leftPad + 9
+        let valueX = showArrows ? (leftPad + 9) : leftPad
         let valueW = max(1, w - valueX - rightPad)
 
-        drawLine("↑", font: ctFont, color: txArrowColor, x: leftPad, y: topBaseline, rightAlignedInWidth: nil, ctx: ctx)
+        if showArrows {
+            drawLine("↑", font: ctFont, color: txArrowColor, x: leftPad, y: topBaseline, rightAlignedInWidth: nil, ctx: ctx)
+        }
         drawLine(txText, font: ctFont, color: txTextColor, x: valueX, y: topBaseline, rightAlignedInWidth: valueW, ctx: ctx)
 
-        drawLine("↓", font: ctFont, color: rxArrowColor, x: leftPad, y: bottomBaseline, rightAlignedInWidth: nil, ctx: ctx)
+        if showArrows {
+            drawLine("↓", font: ctFont, color: rxArrowColor, x: leftPad, y: bottomBaseline, rightAlignedInWidth: nil, ctx: ctx)
+        }
         drawLine(rxText, font: ctFont, color: rxTextColor, x: valueX, y: bottomBaseline, rightAlignedInWidth: valueW, ctx: ctx)
     }
 

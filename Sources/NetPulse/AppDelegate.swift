@@ -6,48 +6,63 @@ import Darwin
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let bridge = NetCoreBridge.shared
 
-    private var statusItem: NSStatusItem!
-    private var statusView: StatusBarView!
+    private var statusItem: NSStatusItem?
+    private var statusView: StatusBarView?
 
     private var popover: NSPopover?
     private var popoverVC: PopoverViewController?
+    private var floatingWC: FloatingSpeedWindowController?
+    private var floatingPopover: NSPopover?
+    private var floatingAppListVC: FloatingAppListViewController?
     private var historyWC: HistoryWindowController?
     private var prefsWC: PreferencesWindowController?
     private var sigtermSource: DispatchSourceSignal?
     private var popoverReleaseWorkItem: DispatchWorkItem?
+    private var floatingPopoverReleaseWorkItem: DispatchWorkItem?
+    private var lastFloatingPopoverClosedAt: TimeInterval = 0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         terminateExistingInstances()
-        setupStatusBar()
+        if !bridge.showMenuBarSpeed && !bridge.showFloatingWindow {
+            bridge.showMenuBarSpeed = true
+        }
+        syncDisplayVisibility()
         setupWorkspaceNotifications()
 
         bridge.onInterfaceTick = { [weak self] snap in
             guard let self else { return }
-            self.statusView.update(
-                rxBps: snap.rx_bps,
-                txBps: snap.tx_bps,
-                compact: self.bridge.compactStatusUnits,
-                useBits: self.bridge.useBitsPerSecond,
-                dimIdle: self.bridge.dimIdleStatusBar,
-                highlightThresholdBps: self.bridge.highlightThresholdBps
-            )
+            self.updateSpeedViews(with: snap)
             if self.popover?.isShown == true {
                 self.popoverVC?.updateInterfaceSnapshot(snap)
+            }
+            if self.floatingPopover?.isShown == true {
+                self.floatingAppListVC?.updateInterfaceSnapshot(snap)
             }
         }
         bridge.onPreferencesChanged = { [weak self] in
             guard let self else { return }
+            self.syncDisplayVisibility()
+            self.prefsWC?.reloadDisplayToggles()
             if self.popover?.isShown == true {
                 self.popoverVC?.updateInterfaceSnapshot(self.bridge.latestSnapshot)
                 self.popoverVC?.reloadUsageAndApps()
             }
+            if self.floatingPopover?.isShown == true {
+                self.floatingAppListVC?.updateInterfaceSnapshot(self.bridge.latestSnapshot)
+                self.floatingAppListVC?.reloadApps()
+            }
         }
         bridge.onPauseStateChanged = { [weak self] paused in
             guard let self else { return }
-            self.statusView.setPaused(paused)
+            self.statusView?.setPaused(paused)
+            self.floatingWC?.setPaused(paused)
             if self.popover?.isShown == true {
                 self.popoverVC?.updatePauseButtonAppearance()
                 self.popoverVC?.updateInterfaceSnapshot(self.bridge.latestSnapshot)
+            }
+            if self.floatingPopover?.isShown == true {
+                self.floatingAppListVC?.updatePauseButtonAppearance()
+                self.floatingAppListVC?.updateInterfaceSnapshot(self.bridge.latestSnapshot)
             }
         }
         bridge.start()
@@ -73,8 +88,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if popover?.isShown != true {
-            togglePopover()
+        if bridge.showMenuBarSpeed && statusItem != nil {
+            if popover?.isShown != true {
+                togglePopover()
+            }
+        } else if bridge.showFloatingWindow, let wc = floatingWC {
+            wc.showFloating()
+            if floatingPopover?.isShown != true {
+                toggleFloatingAppList()
+            }
+        } else {
+            openPreferencesWindow()
         }
         return true
     }
@@ -122,23 +146,113 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         usleep(200_000)
     }
 
+    private var statusBarWidth: CGFloat {
+        bridge.showStatusBarArrows ? 78 : 68
+    }
+
+    private func updateSpeedViews(with snap: np_if_snapshot_t) {
+        statusView?.update(
+            rxBps: snap.rx_bps,
+            txBps: snap.tx_bps,
+            compact: bridge.compactStatusUnits,
+            useBits: bridge.useBitsPerSecond,
+            dimIdle: bridge.dimIdleStatusBar,
+            highlightThresholdBps: bridge.highlightThresholdBps,
+            showArrows: bridge.showStatusBarArrows
+        )
+        floatingWC?.update(
+            rxBps: snap.rx_bps,
+            txBps: snap.tx_bps,
+            compact: bridge.compactStatusUnits,
+            useBits: bridge.useBitsPerSecond,
+            dimIdle: bridge.dimIdleStatusBar,
+            highlightThresholdBps: bridge.highlightThresholdBps
+        )
+    }
+
+    private func syncDisplayVisibility() {
+        if bridge.showMenuBarSpeed {
+            if statusItem == nil {
+                setupStatusBar()
+                statusView?.setPaused(bridge.isPaused)
+                updateSpeedViews(with: bridge.latestSnapshot)
+            } else if let item = statusItem, item.length != statusBarWidth {
+                item.length = statusBarWidth
+            }
+        } else if let item = statusItem {
+            popoverReleaseWorkItem?.cancel()
+            popoverReleaseWorkItem = nil
+            if popover?.isShown == true {
+                popover?.performClose(nil)
+            }
+            popover?.contentViewController = nil
+            popover = nil
+            popoverVC = nil
+            NSStatusBar.system.removeStatusItem(item)
+            statusItem = nil
+            statusView = nil
+        }
+
+        if bridge.showFloatingWindow {
+            if floatingWC == nil {
+                let wc = FloatingSpeedWindowController()
+                wc.onLeftClick = { [weak self] in
+                    self?.toggleFloatingAppList()
+                }
+                wc.onBuildContextMenu = { [weak self] in
+                    self?.buildContextMenu() ?? NSMenu()
+                }
+                wc.onDragBegan = { [weak self] in
+                    if self?.floatingPopover?.isShown == true {
+                        self?.floatingPopover?.performClose(nil)
+                    }
+                }
+                wc.setPaused(bridge.isPaused)
+                wc.update(
+                    rxBps: bridge.latestSnapshot.rx_bps,
+                    txBps: bridge.latestSnapshot.tx_bps,
+                    compact: bridge.compactStatusUnits,
+                    useBits: bridge.useBitsPerSecond,
+                    dimIdle: bridge.dimIdleStatusBar,
+                    highlightThresholdBps: bridge.highlightThresholdBps
+                )
+                floatingWC = wc
+                wc.showFloating()
+            }
+        } else if let wc = floatingWC {
+            floatingPopoverReleaseWorkItem?.cancel()
+            floatingPopoverReleaseWorkItem = nil
+            if floatingPopover?.isShown == true {
+                floatingPopover?.performClose(nil)
+            }
+            floatingPopover?.contentViewController = nil
+            floatingPopover = nil
+            floatingAppListVC = nil
+            wc.close()
+            floatingWC = nil
+        }
+    }
+
     private func setupStatusBar() {
-        statusItem = NSStatusBar.system.statusItem(withLength: 78)
-        statusView = StatusBarView(frame: NSRect(x: 0, y: 0, width: 78, height: 22))
-        statusView.onLeftClick = { [weak self] in
+        let width = statusBarWidth
+        let item = NSStatusBar.system.statusItem(withLength: width)
+        let view = StatusBarView(frame: NSRect(x: 0, y: 0, width: width, height: 22))
+        view.onLeftClick = { [weak self] in
             self?.togglePopover()
         }
-        statusView.onBuildContextMenu = { [weak self] in
+        view.onBuildContextMenu = { [weak self] in
             self?.buildContextMenu() ?? NSMenu()
         }
 
-        if let button = statusItem.button {
+        if let button = item.button {
             button.title = ""
             button.image = nil
-            statusView.frame = button.bounds
-            statusView.autoresizingMask = [.width, .height]
-            button.addSubview(statusView)
+            view.frame = button.bounds
+            view.autoresizingMask = [.width, .height]
+            button.addSubview(view)
         }
+        statusItem = item
+        statusView = view
     }
 
     private func setupWorkspaceNotifications() {
@@ -163,7 +277,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             pop.performClose(nil)
             return
         }
-        guard let button = statusItem.button else { return }
+        guard let button = statusItem?.button else { return }
         if popover == nil {
             let vc = PopoverViewController()
             vc.onOpenHistory = { [weak self] in
@@ -189,21 +303,90 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover?.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }
 
-    func popoverDidClose(_ notification: Notification) {
-        popoverReleaseWorkItem?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            if self.popover?.isShown == true {
-                return
-            }
-            self.popover?.contentViewController = nil
-            self.popover = nil
-            self.popoverVC = nil
-            AppIconCache.shared.clear()
-            malloc_zone_pressure_relief(nil, 0)
+    private func toggleFloatingAppList() {
+        floatingPopoverReleaseWorkItem?.cancel()
+        floatingPopoverReleaseWorkItem = nil
+
+        if let pop = floatingPopover, pop.isShown {
+            pop.performClose(nil)
+            return
         }
-        popoverReleaseWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0, execute: work)
+        if ProcessInfo.processInfo.systemUptime - lastFloatingPopoverClosedAt < 0.25 {
+            return
+        }
+        guard let wc = floatingWC else { return }
+        if floatingPopover == nil {
+            let vc = FloatingAppListViewController()
+            vc.onOpenHistory = { [weak self] in
+                self?.floatingPopover?.performClose(nil)
+                self?.openHistoryWindow()
+            }
+            vc.onOpenPreferences = { [weak self] in
+                self?.floatingPopover?.performClose(nil)
+                self?.openPreferencesWindow()
+            }
+            vc.onQuit = {
+                NSApplication.shared.terminate(nil)
+            }
+            let pop = NSPopover()
+            pop.contentViewController = vc
+            pop.behavior = .transient
+            pop.animates = true
+            pop.delegate = self
+            self.floatingAppListVC = vc
+            self.floatingPopover = pop
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        floatingPopover?.show(
+            relativeTo: wc.anchorView.bounds,
+            of: wc.anchorView,
+            preferredEdge: wc.preferredPopoverEdge()
+        )
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        let closed = notification.object as? NSPopover
+        if closed === floatingPopover {
+            lastFloatingPopoverClosedAt = ProcessInfo.processInfo.systemUptime
+            floatingPopoverReleaseWorkItem?.cancel()
+            let work = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                if self.floatingPopover?.isShown == true {
+                    return
+                }
+                self.floatingPopover?.contentViewController = nil
+                self.floatingPopover = nil
+                self.floatingAppListVC = nil
+                self.clearIconCacheIfIdle()
+                malloc_zone_pressure_relief(nil, 0)
+            }
+            floatingPopoverReleaseWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0, execute: work)
+            return
+        }
+
+        if closed === popover || closed == nil {
+            popoverReleaseWorkItem?.cancel()
+            let work = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                if self.popover?.isShown == true {
+                    return
+                }
+                self.popover?.contentViewController = nil
+                self.popover = nil
+                self.popoverVC = nil
+                self.clearIconCacheIfIdle()
+                malloc_zone_pressure_relief(nil, 0)
+            }
+            popoverReleaseWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0, execute: work)
+        }
+    }
+
+    private func clearIconCacheIfIdle() {
+        if popover?.isShown != true && floatingPopover?.isShown != true && historyWC == nil {
+            AppIconCache.shared.clear()
+        }
     }
 
     private func buildContextMenu() -> NSMenu {
@@ -235,6 +418,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
         menu.addItem(.separator())
 
+        let menuBarItem = NSMenuItem(title: "显示顶部菜单栏网速", action: #selector(toggleMenuBarDisplayAction), keyEquivalent: "")
+        menuBarItem.target = self
+        menuBarItem.state = bridge.showMenuBarSpeed ? .on : .off
+        menuBarItem.isEnabled = !(bridge.showMenuBarSpeed && !bridge.showFloatingWindow)
+        menu.addItem(menuBarItem)
+
+        let floatingItem = NSMenuItem(title: "显示桌面悬浮窗", action: #selector(toggleFloatingDisplayAction), keyEquivalent: "")
+        floatingItem.target = self
+        floatingItem.state = bridge.showFloatingWindow ? .on : .off
+        floatingItem.isEnabled = !(bridge.showFloatingWindow && !bridge.showMenuBarSpeed)
+        menu.addItem(floatingItem)
+
+        menu.addItem(.separator())
+
         let histItem = NSMenuItem(title: "历史流量统计...", action: #selector(openHistoryAction), keyEquivalent: "")
         histItem.target = self
         menu.addItem(histItem)
@@ -260,6 +457,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
     @objc private func selectPhysicalModeAction() { bridge.interfaceMode = 0 }
     @objc private func selectAllModeAction() { bridge.interfaceMode = 1 }
+    @objc private func toggleMenuBarDisplayAction() {
+        let next = !bridge.showMenuBarSpeed
+        if !next && !bridge.showFloatingWindow { return }
+        bridge.showMenuBarSpeed = next
+    }
+    @objc private func toggleFloatingDisplayAction() {
+        let next = !bridge.showFloatingWindow
+        if !next && !bridge.showMenuBarSpeed { return }
+        bridge.showFloatingWindow = next
+    }
     @objc private func openHistoryAction() { openHistoryWindow() }
     @objc private func openPreferencesAction() { openPreferencesWindow() }
     @objc private func quitAction() { NSApplication.shared.terminate(nil) }
