@@ -4,6 +4,9 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT_DIR"
 
+VERSION="1.2.0"
+BUILD_NUMBER="3"
+
 echo "[1/5] Generating AppIcon.icns..."
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
@@ -31,9 +34,7 @@ mkdir -p "$DIST_DIR"
 rm -rf \
     "$DIST_DIR/NetPulse.app" \
     "$DIST_DIR/NetPulse.dmg" \
-    "$DIST_DIR/NetPulse-universal.dmg" \
-    "$DIST_DIR/NetPulse-arm64.dmg" \
-    "$DIST_DIR/NetPulse-x86_64.dmg"
+    "$DIST_DIR"/NetPulse-*.dmg
 
 package_dmg() {
     local bin_path="$1"
@@ -51,7 +52,7 @@ package_dmg() {
     chmod +x "$macos_dir/NetPulse"
     cp "$ICON_PATH" "$res_dir/AppIcon.icns"
 
-    cat > "$contents_dir/Info.plist" <<'EOF'
+    cat > "$contents_dir/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -78,9 +79,9 @@ package_dmg() {
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.2.0</string>
+    <string>${VERSION}</string>
     <key>CFBundleVersion</key>
-    <string>3</string>
+    <string>${BUILD_NUMBER}</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <key>LSUIElement</key>
@@ -101,9 +102,9 @@ EOF
 }
 
 echo "[4/5] Packaging Universal, arm64, and x86_64 DMGs..."
-package_dmg "$UNIVERSAL_BIN" "$DIST_DIR/NetPulse-universal.dmg"
-package_dmg "$ARM64_BIN" "$DIST_DIR/NetPulse-arm64.dmg"
-package_dmg "$X86_64_BIN" "$DIST_DIR/NetPulse-x86_64.dmg"
+package_dmg "$UNIVERSAL_BIN" "$DIST_DIR/NetPulse-v${VERSION}-universal.dmg"
+package_dmg "$ARM64_BIN" "$DIST_DIR/NetPulse-v${VERSION}-arm64.dmg"
+package_dmg "$X86_64_BIN" "$DIST_DIR/NetPulse-v${VERSION}-x86_64.dmg"
 
 echo "[5/5] Done:"
-ls -lh "$DIST_DIR"/*.dmg
+ls -lh "$DIST_DIR"/NetPulse-*.dmg

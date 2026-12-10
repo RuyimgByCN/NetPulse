@@ -26,8 +26,8 @@
 
 前往 [Releases](https://github.com/RuyimgByCN/NetPulse/releases) 下载对应架构的 DMG 安装包：
 
-- 完整版：`NetPulse-universal.dmg` / `NetPulse-arm64.dmg` / `NetPulse-x86_64.dmg`
-- 精简版：`NetPulseLite-universal.dmg` / `NetPulseLite-arm64.dmg` / `NetPulseLite-x86_64.dmg`
+- 完整版：`NetPulse-v<版本号>-universal.dmg` / `NetPulse-v<版本号>-arm64.dmg` / `NetPulse-v<版本号>-x86_64.dmg`
+- 精简版：`NetPulseLite-v<版本号>-universal.dmg` / `NetPulseLite-v<版本号>-arm64.dmg` / `NetPulseLite-v<版本号>-x86_64.dmg`
 
 将 `.app` 拖入「应用程序」即可使用。由于采用本地 ad-hoc 签名，首次打开若遇到系统提示“无法验证开发者”或“已损坏”，可执行一次：
 
