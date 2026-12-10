@@ -66,6 +66,11 @@ let package = Package(
             name: "CNetCoreTests",
             dependencies: ["CIfSampler", "CNetCore"],
             path: "Tests/CNetCoreTests"
+        ),
+        .testTarget(
+            name: "NetPulseSharedTests",
+            dependencies: ["NetPulseShared"],
+            path: "Tests/NetPulseSharedTests"
         )
     ]
 )

@@ -3,10 +3,9 @@ import NetPulseShared
 
 @MainActor
 final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
-    private static let repoURL = URL(string: "https://github.com/RuyimgByCN/NetPulse")!
-
     private let bridge = NetCoreBridge.shared
     var onClose: (() -> Void)?
+    private var isCheckingUpdates = false
 
     private let launchAtLoginCheck = NSButton(
         checkboxWithTitle: L10n.tr("登录 macOS 时自动启动 NetPulse", "Launch NetPulse at macOS login"),
@@ -71,6 +70,21 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     private let dailyQuotaField = NSTextField()
     private let monthlyQuotaField = NSTextField()
     private let retentionPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    private lazy var checkUpdateBtn: NSButton = {
+        let btn = NSButton(
+            title: L10n.tr("检查更新", "Check for Updates"),
+            target: self,
+            action: #selector(checkForUpdates)
+        )
+        btn.translatesAutoresizingMaskIntoConstraints = false
+        btn.bezelStyle = .rounded
+        btn.imagePosition = .imageLeading
+        if let updateImg = NSImage(systemSymbolName: "arrow.triangle.2.circlepath", accessibilityDescription: nil) {
+            let cfg = NSImage.SymbolConfiguration(pointSize: 11, weight: .medium)
+            btn.image = updateImg.withSymbolConfiguration(cfg)
+        }
+        return btn
+    }()
 
     convenience init() {
         let win = NSWindow(
@@ -258,10 +272,16 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         footerSep.translatesAutoresizingMaskIntoConstraints = false
         footerSep.boxType = .separator
 
-        let repoLabel = NSTextField(labelWithString: L10n.tr("NetPulse · GitHub 开源项目", "NetPulse · Open Source on GitHub"))
+        let versionText = "NetPulse \(UpdateChecker.displayVersion)"
+        let repoLabel = NSTextField(labelWithString: versionText)
         repoLabel.translatesAutoresizingMaskIntoConstraints = false
         repoLabel.font = .systemFont(ofSize: 11.5)
         repoLabel.textColor = .secondaryLabelColor
+        if let build = UpdateChecker.currentBuild {
+            repoLabel.toolTip = "\(versionText) (Build \(build))"
+        }
+
+        checkUpdateBtn.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         let starBtn = NSButton(
             title: L10n.tr("点个 Star", "Star on GitHub"),
@@ -271,6 +291,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         starBtn.translatesAutoresizingMaskIntoConstraints = false
         starBtn.bezelStyle = .rounded
         starBtn.imagePosition = .imageLeading
+        starBtn.setContentCompressionResistancePriority(.required, for: .horizontal)
         if let starImg = NSImage(systemSymbolName: "star.fill", accessibilityDescription: nil) {
             let cfg = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
             starBtn.image = starImg.withSymbolConfiguration(cfg)
@@ -287,7 +308,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
             proxyTitle, proxyTokensField, proxyHint,
             quotaTitle, dailyLabel, dailyQuotaField, monthlyLabel, monthlyQuotaField,
             retentionTitle, retentionPopup, showDBBtn, clearDBBtn,
-            footerSep, repoLabel, starBtn
+            footerSep, repoLabel, checkUpdateBtn, starBtn
         ] {
             root.addSubview(v)
         }
@@ -397,6 +418,10 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
 
             repoLabel.centerYAnchor.constraint(equalTo: starBtn.centerYAnchor),
             repoLabel.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
+            repoLabel.trailingAnchor.constraint(lessThanOrEqualTo: checkUpdateBtn.leadingAnchor, constant: -12),
+
+            checkUpdateBtn.centerYAnchor.constraint(equalTo: starBtn.centerYAnchor),
+            checkUpdateBtn.trailingAnchor.constraint(equalTo: starBtn.leadingAnchor, constant: -8),
 
             starBtn.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -20),
             starBtn.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -14)
@@ -608,7 +633,23 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         }
     }
 
+    @objc private func checkForUpdates() {
+        guard !isCheckingUpdates else { return }
+        isCheckingUpdates = true
+        checkUpdateBtn.isEnabled = false
+        checkUpdateBtn.title = L10n.tr("检查中…", "Checking…")
+
+        UpdateChecker.checkLatestRelease { [weak self] result in
+            guard let self else { return }
+            self.isCheckingUpdates = false
+            self.checkUpdateBtn.isEnabled = true
+            self.checkUpdateBtn.title = L10n.tr("检查更新", "Check for Updates")
+            guard self.window?.isVisible == true else { return }
+            UpdateChecker.presentResultAlert(result, appName: "NetPulse", window: self.window)
+        }
+    }
+
     @objc private func openGitHubStar() {
-        NSWorkspace.shared.open(Self.repoURL)
+        NSWorkspace.shared.open(UpdateChecker.repoURL)
     }
 }

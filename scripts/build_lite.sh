@@ -4,8 +4,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT_DIR"
 
-VERSION="1.2.0"
-BUILD_NUMBER="3"
+VERSION="1.2.1"
+BUILD_NUMBER="4"
 
 echo "[1/5] Generating AppIcon.icns..."
 WORK_DIR="$(mktemp -d)"

@@ -6,7 +6,6 @@ import ServiceManagement
 
 @MainActor
 final class LiteAppDelegate: NSObject, NSApplicationDelegate {
-    private static let repoURL = URL(string: "https://github.com/RuyimgByCN/NetPulse")!
     private static let highlightThresholdBytesPerSec: UInt64 = 2 * 1024 * 1024
 
     private enum Keys {
@@ -23,6 +22,7 @@ final class LiteAppDelegate: NSObject, NSApplicationDelegate {
     private var tickTimer: DispatchSourceTimer?
     private var sigtermSource: DispatchSourceSignal?
     private var isPaused = false
+    private var isCheckingUpdates = false
     private var latestSnapshot = np_if_snapshot_t()
 
     private var statusItem: NSStatusItem!
@@ -454,6 +454,22 @@ final class LiteAppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(.separator())
 
+        let versionItem = NSMenuItem(
+            title: "NetPulse Lite \(UpdateChecker.displayVersion)",
+            action: nil,
+            keyEquivalent: ""
+        )
+        versionItem.isEnabled = false
+        menu.addItem(versionItem)
+
+        let updateTitle = isCheckingUpdates
+            ? L10n.tr("正在检查更新…", "Checking for Updates…")
+            : L10n.tr("检查更新…", "Check for Updates…")
+        let updateItem = NSMenuItem(title: updateTitle, action: #selector(checkForUpdatesAction), keyEquivalent: "")
+        updateItem.target = self
+        updateItem.isEnabled = !isCheckingUpdates
+        menu.addItem(updateItem)
+
         let starItem = NSMenuItem(
             title: L10n.tr("在 GitHub 上点个 Star", "Star on GitHub"),
             action: #selector(openGitHubAction),
@@ -533,8 +549,18 @@ final class LiteAppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    @objc private func checkForUpdatesAction() {
+        guard !isCheckingUpdates else { return }
+        isCheckingUpdates = true
+        UpdateChecker.checkLatestRelease { [weak self] result in
+            guard let self else { return }
+            self.isCheckingUpdates = false
+            UpdateChecker.presentResultAlert(result, appName: "NetPulse Lite", window: nil)
+        }
+    }
+
     @objc private func openGitHubAction() {
-        NSWorkspace.shared.open(Self.repoURL)
+        NSWorkspace.shared.open(UpdateChecker.repoURL)
     }
 
     @objc private func quitAction() {
