@@ -1014,4 +1014,56 @@ final class PopoverViewController: NSViewController, NSTableViewDataSource, NSTa
         rowView.configure(with: displayedItems[row], sortMode: bridge.appSortMode)
         return rowView
     }
+
+    #if DEBUG
+    func applyPreviewData(
+        snapshot: np_if_snapshot_t,
+        probeResult: NetworkProbeResult,
+        hourlyUsage: Today24HUsage,
+        apps: [AppTrafficItem]
+    ) {
+        _ = self.view
+        isProbing = false
+        lastProbeResult = probeResult
+
+        updateInterfaceSnapshot(snapshot)
+
+        let ifaceBSD = Formatters.cString(snapshot.active_iface)
+        let ip = Formatters.cString(snapshot.active_ip)
+        let localText = [ip, ifaceBSD].filter { !$0.isEmpty }.joined(separator: " · ")
+        privacyTextLabel.stringValue = localText
+        probeRefreshBtn.isHidden = false
+        probingLabel.isHidden = true
+
+        directBadge.stringValue = probeResult.isProxyActive
+            ? L10n.tr("正常出口", "Direct")
+            : L10n.tr("公网出口", "Public")
+        directExitLabel.stringValue = formatEndpoint(probeResult.direct)
+        directExitRow.isHidden = false
+
+        if probeResult.isProxyActive, let proxyInfo = probeResult.proxy {
+            proxyExitLabel.stringValue = formatEndpoint(proxyInfo)
+            proxyExitRow.isHidden = false
+        } else {
+            proxyExitRow.isHidden = true
+        }
+
+        up24Bars.update(values: hourlyUsage.hours.map(\.tx), currentHourIndex: hourlyUsage.currentHourIndex)
+        down24Bars.update(values: hourlyUsage.hours.map(\.rx), currentHourIndex: hourlyUsage.currentHourIndex)
+        up24TotalLabel.stringValue = Formatters.formatBytes(hourlyUsage.totalTx)
+        down24TotalLabel.stringValue = Formatters.formatBytes(hourlyUsage.totalRx)
+
+        appTrackingBtn.title = L10n.tr("App 数据用量追踪 • On", "App Traffic • On")
+        appTrackingBtn.contentTintColor = NetPulseColors.accentBlue
+        scrollView.isHidden = false
+        trackingOffLabel.isHidden = true
+        hideSystemBtn.isEnabled = true
+        hideProxyBtn.isEnabled = true
+        sortControl.isEnabled = true
+
+        displayedItems = apps
+        tableView.reloadData()
+        view.layoutSubtreeIfNeeded()
+    }
+    #endif
 }

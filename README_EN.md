@@ -2,9 +2,15 @@
 
 [简体中文](README.md) | **English**
 
+[![Release](https://img.shields.io/github/v/release/RuyimgByCN/NetPulse)](https://github.com/RuyimgByCN/NetPulse/releases)
+[![macOS](https://img.shields.io/badge/macOS-13.0%2B-blue)](https://github.com/RuyimgByCN/NetPulse)
+[![Memory](https://img.shields.io/badge/Physical%20Footprint-~12%20MB-brightgreen)](https://github.com/RuyimgByCN/NetPulse)
+
 An ultra-low-memory, high-performance native macOS menu bar monitor for real-time network speed and per-app traffic.
 
 Built with a **C core (`CNetCore`)** for network sampling and SQLite storage, and pure **AppKit + CoreGraphics + CoreText** for the UI — zero SwiftUI or third-party dependencies, with a measured idle Physical Footprint of only **~12 MB**.
+
+![NetPulse Preview](docs/images/preview-en.png)
 
 ## Core Features
 
@@ -17,7 +23,7 @@ Built with a **C core (`CNetCore`)** for network sampling and SQLite storage, an
 - **24-Hour Usage & History Statistics**: Hourly aggregation persisted to SQLite WAL; the main popover displays today's 24-hour upload/download bar chart and totals, while the dedicated History window supports clicking bars for hourly drill-down and CSV export.
 - **On-Demand Egress IP & Latency Probe**: Queries public egress IP, region, and latency only when privacy info is expanded (displays both Direct and Proxy exits when using a proxy), with zero background polling.
 - **Daily / Monthly Data Quota Alerts**: Sends native macOS notifications when usage reaches 80% or 100% of your configured limits.
-- **Bilingual UI**: Follows the system language by default and supports live switching between Simplified Chinese and English in Preferences.
+- **Bilingual UI & Update Check**: Follows the system language by default with live switching between Simplified Chinese and English, plus built-in version display and on-demand Check for Updates.
 - **Smooth In-Place Upgrades**: Launching a new version gracefully terminates any running previous instance to prevent duplicate processes or double menu bar icons.
 
 ## Editions
@@ -26,6 +32,17 @@ Built with a **C core (`CNetCore`)** for network sampling and SQLite storage, an
 - **NetPulse Lite**: Minimal menu-bar-only edition (physical NIC anti-double-counting, unit/compact/arrow toggles, pause, launch at login, bilingual UI) with no `nettop` process sampling or SQLite database.
 
 ## Download & Installation
+
+### Homebrew (Recommended)
+
+```bash
+brew tap ruyimgbycn/tap
+brew install --cask netpulse        # Full edition
+# Or install the minimal Lite edition:
+brew install --cask netpulse-lite
+```
+
+### Manual DMG Download
 
 Download the DMG installer for your Mac architecture from [Releases](https://github.com/RuyimgByCN/NetPulse/releases):
 

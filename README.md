@@ -2,9 +2,15 @@
 
 **简体中文** | [English](README_EN.md)
 
+[![Release](https://img.shields.io/github/v/release/RuyimgByCN/NetPulse)](https://github.com/RuyimgByCN/NetPulse/releases)
+[![macOS](https://img.shields.io/badge/macOS-13.0%2B-blue)](https://github.com/RuyimgByCN/NetPulse)
+[![Memory](https://img.shields.io/badge/Physical%20Footprint-~12%20MB-brightgreen)](https://github.com/RuyimgByCN/NetPulse)
+
 极致低内存、高性能的 macOS 原生菜单栏实时网速与应用流量监控工具。
 
 底层采集与 SQLite 存储使用 **C 语言（`CNetCore`）** 实现，界面使用 **纯 AppKit + CoreGraphics + CoreText** 构建，零 SwiftUI / 第三方依赖，常驻真实内存（Physical Footprint）实测仅 **~12 MB**。
+
+![NetPulse 界面预览](docs/images/preview-zh.png)
 
 ## 核心特性
 
@@ -17,7 +23,7 @@
 - **24 小时数据用量与历史统计**：SQLite WAL 按小时聚合落盘；主面板展示今日 24H 上传/下载柱状图与总量，独立历史统计窗口支持点击柱状图时段下钻与 CSV 导出。
 - **按需出口 IP 与延迟检测**：面板展开隐私信息时按需查询公网出口 IP、地区与延迟（代理模式下同时展示正常直连出口与代理出口），后台零轮询。
 - **每日 / 每月流量配额提醒**：达到设定上限的 80% / 100% 时发送原生 macOS 通知。
-- **多语言支持**：默认跟随系统语言，支持在偏好设置中实时切换简体中文与英文。
+- **多语言与检查更新**：默认跟随系统语言，支持在偏好设置中实时切换简体中文与英文；偏好设置及 Lite 菜单内置版本号展示与按需检查更新。
 - **覆盖更新友好**：新版本启动时自动优雅退出旧实例，防止多开与双图标。
 
 ## 版本说明
@@ -26,6 +32,17 @@
 - **NetPulse Lite（极简精简版）**：仅保留顶部菜单栏实时网速与快捷菜单（物理网卡防翻倍、单位/紧凑/箭头开关、暂停、开机自启、中英文切换），无 `nettop` 进程采集与 SQLite 数据库。
 
 ## 下载与安装
+
+### Homebrew（推荐）
+
+```bash
+brew tap ruyimgbycn/tap
+brew install --cask netpulse        # 完整版
+# 或安装极简精简版：
+brew install --cask netpulse-lite
+```
+
+### 手动下载 DMG
 
 前往 [Releases](https://github.com/RuyimgByCN/NetPulse/releases) 下载对应架构的 DMG 安装包：
 
