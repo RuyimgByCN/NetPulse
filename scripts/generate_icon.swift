@@ -2,6 +2,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import ImageIO
 
 guard CommandLine.arguments.count >= 2 else {
     fputs("Usage: generate_icon.swift <output.icns>\n", stderr)
@@ -9,12 +10,8 @@ guard CommandLine.arguments.count >= 2 else {
 }
 
 let outputICNS = URL(fileURLWithPath: CommandLine.arguments[1])
-let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("NetPulseIcon_\(UUID().uuidString)")
-let iconsetDir = tmpDir.appendingPathComponent("AppIcon.iconset")
-try FileManager.default.createDirectory(at: iconsetDir, withIntermediateDirectories: true)
-defer { try? FileManager.default.removeItem(at: tmpDir) }
 
-func renderIcon(pixels: Int) -> Data {
+func renderIcon(pixels: Int) -> CGImage {
     let rep = NSBitmapImageRep(
         bitmapDataPlanes: nil,
         pixelsWide: pixels,
@@ -139,32 +136,65 @@ func renderIcon(pixels: Int) -> Data {
     cg.restoreGState()
 
     NSGraphicsContext.restoreGraphicsState()
-    return rep.representation(using: .png, properties: [:])!
+    return rep.cgImage!
 }
 
-let specs: [(String, Int)] = [
-    ("icon_16x16.png", 16),
-    ("icon_16x16@2x.png", 32),
-    ("icon_32x32.png", 32),
-    ("icon_32x32@2x.png", 64),
-    ("icon_128x128.png", 128),
-    ("icon_128x128@2x.png", 256),
-    ("icon_256x256.png", 256),
-    ("icon_256x256@2x.png", 512),
-    ("icon_512x512.png", 512),
-    ("icon_512x512@2x.png", 1024)
+func encodeImage(_ cgImage: CGImage, uti: String, quality: CGFloat? = nil) -> Data {
+    let out = NSMutableData()
+    guard let dest = CGImageDestinationCreateWithData(out, uti as CFString, 1, nil) else {
+        fatalError("Failed to create CGImageDestination for \(uti)")
+    }
+    var opts: [CFString: Any] = [:]
+    if let quality {
+        opts[kCGImageDestinationLossyCompressionQuality] = quality
+    }
+    CGImageDestinationAddImage(dest, cgImage, opts.isEmpty ? nil : opts as CFDictionary)
+    guard CGImageDestinationFinalize(dest) else {
+        fatalError("Failed to finalize CGImageDestination for \(uti)")
+    }
+    return out as Data
+}
+
+func encodeBestCompact(_ cgImage: CGImage, allowJP2: Bool) -> Data {
+    let png = encodeImage(cgImage, uti: "public.png")
+    guard allowJP2 else { return png }
+    let jp2 = encodeImage(cgImage, uti: "public.jpeg-2000", quality: 0.65)
+    return jp2.count < png.count ? jp2 : png
+}
+
+let png16 = encodeBestCompact(renderIcon(pixels: 16), allowJP2: false)
+let png32 = encodeBestCompact(renderIcon(pixels: 32), allowJP2: false)
+let png64 = encodeBestCompact(renderIcon(pixels: 64), allowJP2: false)
+let img128 = encodeBestCompact(renderIcon(pixels: 128), allowJP2: true)
+let img256 = encodeBestCompact(renderIcon(pixels: 256), allowJP2: true)
+let img512 = encodeBestCompact(renderIcon(pixels: 512), allowJP2: true)
+
+let chunks: [(String, Data)] = [
+    ("icp4", png16),
+    ("icp5", png32),
+    ("ic11", png32),
+    ("ic12", png64),
+    ("ic07", img128),
+    ("ic08", img256),
+    ("ic09", img512)
 ]
 
-for (name, px) in specs {
-    let data = renderIcon(pixels: px)
-    try data.write(to: iconsetDir.appendingPathComponent(name))
+var body = Data()
+for (tag, payload) in chunks {
+    precondition(tag.utf8.count == 4)
+    body.append(contentsOf: tag.utf8)
+    var chunkLen = UInt32(8 + payload.count).bigEndian
+    withUnsafeBytes(of: &chunkLen) { body.append(contentsOf: $0) }
+    body.append(payload)
 }
 
-let proc = Process()
-proc.executableURL = URL(fileURLWithPath: "/usr/bin/iconutil")
-proc.arguments = ["-c", "icns", iconsetDir.path, "-o", outputICNS.path]
-try proc.run()
-proc.waitUntilExit()
-if proc.terminationStatus != 0 {
-    exit(proc.terminationStatus)
-}
+var icnsData = Data("icns".utf8)
+var totalLen = UInt32(8 + body.count).bigEndian
+withUnsafeBytes(of: &totalLen) { icnsData.append(contentsOf: $0) }
+icnsData.append(body)
+
+try FileManager.default.createDirectory(
+    at: outputICNS.deletingLastPathComponent(),
+    withIntermediateDirectories: true
+)
+try icnsData.write(to: outputICNS, options: .atomic)
