@@ -16,11 +16,11 @@ enum Formatters {
             let mbps = kbps / 1000.0
             if mbps < 1000.0 {
                 let unit = compact ? "Mb" : "Mbps"
-                return mbps >= 100.0 ? String(format: "%.1f %@", mbps, unit) : String(format: "%.2f %@", mbps, unit)
+                return formatThreeSigDigits(mbps, unit: unit)
             }
             let gbps = mbps / 1000.0
             let unit = compact ? "Gb" : "Gbps"
-            return String(format: "%.2f %@", gbps, unit)
+            return formatThreeSigDigits(gbps, unit: unit)
         }
         if bps < 1024 {
             return "\(bps) B/s"
@@ -33,11 +33,21 @@ enum Formatters {
         let mb = kb / 1024.0
         if mb < 1024.0 {
             let unit = compact ? "M/s" : "MB/s"
-            return mb >= 100.0 ? String(format: "%.1f %@", mb, unit) : String(format: "%.2f %@", mb, unit)
+            return formatThreeSigDigits(mb, unit: unit)
         }
         let gb = mb / 1024.0
         let unit = compact ? "G/s" : "GB/s"
-        return String(format: "%.2f %@", gb, unit)
+        return formatThreeSigDigits(gb, unit: unit)
+    }
+
+    private static func formatThreeSigDigits(_ value: Double, unit: String) -> String {
+        if value >= 100.0 {
+            return String(format: "%.0f %@", value, unit)
+        }
+        if value >= 10.0 {
+            return String(format: "%.1f %@", value, unit)
+        }
+        return String(format: "%.2f %@", value, unit)
     }
 
     /// Splits a speed into (numericValue, unit) matching the big-number + unit display (e.g. ("5", "KB"), ("1.42", "MB")).
@@ -106,7 +116,7 @@ enum Formatters {
     }
 
     static func interfaceDisplayName(for bsdName: String) -> String {
-        guard !bsdName.isEmpty else { return "网络" }
+        guard !bsdName.isEmpty else { return L10n.tr("网络", "Network") }
         if let all = SCNetworkInterfaceCopyAll() as? [SCNetworkInterface] {
             for iface in all {
                 if let bsd = SCNetworkInterfaceGetBSDName(iface) as String?, bsd == bsdName {

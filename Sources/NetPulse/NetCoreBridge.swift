@@ -125,10 +125,12 @@ final class NetCoreBridge {
         static let showMenuBarSpeed = "np_show_menu_bar_speed"
         static let showStatusBarArrows = "np_show_status_bar_arrows"
         static let showFloatingWindow = "np_show_floating_window"
+        static let showFloatingArrows = "np_show_floating_arrows"
         static let floatingWindowPosX = "np_floating_window_x"
         static let floatingWindowPosY = "np_floating_window_y"
         static let floatingWindowHasPos = "np_floating_window_has_pos"
         static let floatingAppSortMode = "np_floating_app_sort_mode"
+        static let appLanguage = L10n.languageDefaultsKey
     }
 
     private var ifSampler: OpaquePointer?
@@ -148,6 +150,7 @@ final class NetCoreBridge {
     var onInterfaceTick: ((np_if_snapshot_t) -> Void)?
     var onPreferencesChanged: (() -> Void)?
     var onPauseStateChanged: ((Bool) -> Void)?
+    var onLanguageChanged: (() -> Void)?
 
     // MARK: - Preferences
 
@@ -310,6 +313,23 @@ final class NetCoreBridge {
         set {
             UserDefaults.standard.set(newValue, forKey: Keys.showFloatingWindow)
             onPreferencesChanged?()
+        }
+    }
+
+    var showFloatingArrows: Bool {
+        get { UserDefaults.standard.bool(forKey: Keys.showFloatingArrows) }
+        set {
+            UserDefaults.standard.set(newValue, forKey: Keys.showFloatingArrows)
+            onPreferencesChanged?()
+            onInterfaceTick?(latestSnapshot)
+        }
+    }
+
+    var appLanguage: AppLanguage {
+        get { L10n.current }
+        set {
+            L10n.current = newValue
+            onLanguageChanged?()
         }
     }
 
@@ -614,7 +634,12 @@ final class NetCoreBridge {
             let dayFmt = DateFormatter()
             dayFmt.dateFormat = "yyyy-MM-dd"
             let dayKey = dayFmt.string(from: now)
-            evaluateQuota(scopeKey: "day_\(dayKey)", titlePrefix: "今日流量提醒", used: used, limit: limit)
+            evaluateQuota(
+                scopeKey: "day_\(dayKey)",
+                titlePrefix: L10n.tr("今日流量提醒", "Daily Data Quota Alert"),
+                used: used,
+                limit: limit
+            )
         }
 
         if monthlyQuotaGB > 0 {
@@ -624,7 +649,12 @@ final class NetCoreBridge {
             let monthFmt = DateFormatter()
             monthFmt.dateFormat = "yyyy-MM"
             let monthKey = monthFmt.string(from: now)
-            evaluateQuota(scopeKey: "month_\(monthKey)", titlePrefix: "本月流量提醒", used: used, limit: limit)
+            evaluateQuota(
+                scopeKey: "month_\(monthKey)",
+                titlePrefix: L10n.tr("本月流量提醒", "Monthly Data Quota Alert"),
+                used: used,
+                limit: limit
+            )
         }
     }
 
@@ -652,8 +682,11 @@ final class NetCoreBridge {
         UserDefaults.standard.set(sentMap, forKey: Keys.lastQuotaNotifyMap)
 
         let content = UNMutableNotificationContent()
-        content.title = "\(titlePrefix)（已达 \(threshold)%）"
-        content.body = "当前物理网卡已用 \(Formatters.formatBytes(used)) / 配额 \(Formatters.formatBytes(limit))"
+        content.title = L10n.tr("\(titlePrefix)（已达 \(threshold)%）", "\(titlePrefix) (\(threshold)% Used)")
+        content.body = L10n.tr(
+            "当前物理网卡已用 \(Formatters.formatBytes(used)) / 配额 \(Formatters.formatBytes(limit))",
+            "Physical interface used \(Formatters.formatBytes(used)) / Quota \(Formatters.formatBytes(limit))"
+        )
         content.sound = .default
         let req = UNNotificationRequest(identifier: "netpulse_quota_\(scopeKey)_\(threshold)", content: content, trigger: nil)
         UNUserNotificationCenter.current().add(req, withCompletionHandler: nil)

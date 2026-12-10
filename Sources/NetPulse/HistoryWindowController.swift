@@ -66,7 +66,7 @@ private final class TrafficBarChartView: NSView {
 
         let maxVal = max(bars.map { $0.rx &+ $0.tx }.max() ?? 0, 1024)
 
-        let peakStr = "峰值 \(Formatters.formatBytes(maxVal))"
+        let peakStr = "\(L10n.tr("峰值", "Peak")) \(Formatters.formatBytes(maxVal))"
         let labelAttrs: [NSAttributedString.Key: Any] = [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular),
             .foregroundColor: NSColor.secondaryLabelColor
@@ -74,11 +74,16 @@ private final class TrafficBarChartView: NSView {
         let peakSize = (peakStr as NSString).size(withAttributes: labelAttrs)
         (peakStr as NSString).draw(at: NSPoint(x: bounds.width - peakSize.width - 10, y: bounds.height - 16), withAttributes: labelAttrs)
 
-        ("■ 下载" as NSString).draw(at: NSPoint(x: 10, y: bounds.height - 16), withAttributes: [
+        let downLegend = L10n.tr("■ 下载", "■ Download") as NSString
+        let downAttrs: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 10, weight: .medium),
             .foregroundColor: NSColor.systemBlue
-        ])
-        ("■ 上传" as NSString).draw(at: NSPoint(x: 54, y: bounds.height - 16), withAttributes: [
+        ]
+        let downSize = downLegend.size(withAttributes: downAttrs)
+        downLegend.draw(at: NSPoint(x: 10, y: bounds.height - 16), withAttributes: downAttrs)
+
+        let upLegend = L10n.tr("■ 上传", "■ Upload") as NSString
+        upLegend.draw(at: NSPoint(x: 10 + downSize.width + 12, y: bounds.height - 16), withAttributes: [
             .font: NSFont.systemFont(ofSize: 10, weight: .medium),
             .foregroundColor: NSColor.systemGreen
         ])
@@ -124,7 +129,7 @@ private final class TrafficBarChartView: NSView {
 private final class HistoryAppRowView: NSTableCellView {
     private let iconView = NSImageView()
     private let nameLabel = NSTextField(labelWithString: "")
-    private let badgeLabel = NSTextField(labelWithString: "代理")
+    private let badgeLabel = NSTextField(labelWithString: L10n.tr("代理", "Proxy"))
     private let barBg = NSView()
     private let barFill = NSView()
     private let downLabel = NSTextField(labelWithString: "")
@@ -203,7 +208,7 @@ private final class HistoryAppRowView: NSTableCellView {
 
             badgeLabel.leadingAnchor.constraint(equalTo: nameLabel.trailingAnchor, constant: 6),
             badgeLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
-            badgeLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 30),
+            badgeLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 36),
 
             barBg.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 270),
             barBg.centerYAnchor.constraint(equalTo: centerYAnchor),
@@ -264,11 +269,25 @@ final class HistoryWindowController: NSWindowController, NSWindowDelegate, NSTab
     private let bridge = NetCoreBridge.shared
     var onClose: (() -> Void)?
 
-    private let periodControl = NSSegmentedControl(labels: ["今日", "近 7 天", "近 30 天"], trackingMode: .selectOne, target: nil, action: nil)
-    private let excludeProxyBtn = NSButton(checkboxWithTitle: "排除代理进程（推荐，防重复计数）", target: nil, action: nil)
+    private let periodControl = NSSegmentedControl(
+        labels: [L10n.tr("今日", "Today"), L10n.tr("近 7 天", "7 Days"), L10n.tr("近 30 天", "30 Days")],
+        trackingMode: .selectOne,
+        target: nil,
+        action: nil
+    )
+    private let excludeProxyBtn = NSButton(
+        checkboxWithTitle: L10n.tr("排除代理进程（推荐，防重复计数）", "Exclude Proxy (Recommended)"),
+        target: nil,
+        action: nil
+    )
     private let searchField = NSSearchField()
     private let drilldownBadgeBtn = NSButton(title: "", target: nil, action: nil)
-    private let sortControl = NSSegmentedControl(labels: ["按总量", "按下行", "按上行"], trackingMode: .selectOne, target: nil, action: nil)
+    private let sortControl = NSSegmentedControl(
+        labels: [L10n.tr("按总量", "Total"), L10n.tr("按下行", "Down"), L10n.tr("按上行", "Up")],
+        trackingMode: .selectOne,
+        target: nil,
+        action: nil
+    )
     private let kpiDownLabel = NSTextField(labelWithString: "0 B")
     private let kpiUpLabel = NSTextField(labelWithString: "0 B")
     private let kpiTotalLabel = NSTextField(labelWithString: "0 B")
@@ -291,7 +310,7 @@ final class HistoryWindowController: NSWindowController, NSWindowDelegate, NSTab
             backing: .buffered,
             defer: false
         )
-        win.title = "NetPulse 流量历史统计"
+        win.title = L10n.tr("NetPulse 流量历史统计", "NetPulse Traffic History")
         win.minSize = NSSize(width: 680, height: 480)
         win.center()
         self.init(window: win)
@@ -317,18 +336,18 @@ final class HistoryWindowController: NSWindowController, NSWindowDelegate, NSTab
         excludeProxyBtn.target = self
         excludeProxyBtn.action = #selector(reloadData)
 
-        let exportBtn = NSButton(title: "导出 CSV", target: self, action: #selector(exportCSV))
+        let exportBtn = NSButton(title: L10n.tr("导出 CSV", "Export CSV"), target: self, action: #selector(exportCSV))
         exportBtn.translatesAutoresizingMaskIntoConstraints = false
         exportBtn.bezelStyle = .rounded
 
-        let refreshBtn = NSButton(title: "刷新", target: self, action: #selector(reloadData))
+        let refreshBtn = NSButton(title: L10n.tr("刷新", "Refresh"), target: self, action: #selector(reloadData))
         refreshBtn.translatesAutoresizingMaskIntoConstraints = false
         refreshBtn.bezelStyle = .rounded
 
         let kpiStack = NSStackView(views: [
-            makeKPIBox(title: "总下载", valueLabel: kpiDownLabel, color: .systemBlue),
-            makeKPIBox(title: "总上传", valueLabel: kpiUpLabel, color: .systemGreen),
-            makeKPIBox(title: "总计流量", valueLabel: kpiTotalLabel, color: .labelColor)
+            makeKPIBox(title: L10n.tr("总下载", "Total Download"), valueLabel: kpiDownLabel, color: .systemBlue),
+            makeKPIBox(title: L10n.tr("总上传", "Total Upload"), valueLabel: kpiUpLabel, color: .systemGreen),
+            makeKPIBox(title: L10n.tr("总计流量", "Total Traffic"), valueLabel: kpiTotalLabel, color: .labelColor)
         ])
         kpiStack.translatesAutoresizingMaskIntoConstraints = false
         kpiStack.distribution = .fillEqually
@@ -340,7 +359,7 @@ final class HistoryWindowController: NSWindowController, NSWindowDelegate, NSTab
         }
 
         searchField.translatesAutoresizingMaskIntoConstraints = false
-        searchField.placeholderString = "按应用名称筛选..."
+        searchField.placeholderString = L10n.tr("按应用名称筛选...", "Filter by app name...")
         searchField.delegate = self
 
         drilldownBadgeBtn.translatesAutoresizingMaskIntoConstraints = false
@@ -538,7 +557,7 @@ final class HistoryWindowController: NSWindowController, NSWindowDelegate, NSTab
         let excludeProxy = (excludeProxyBtn.state == .on)
         if let idx, idx >= 0 && idx < bars.count {
             let bar = bars[idx]
-            drilldownBadgeBtn.title = "时段: \(bar.label) ✕"
+            drilldownBadgeBtn.title = "\(L10n.tr("时段", "Slot")): \(bar.label) ✕"
             drilldownBadgeBtn.isHidden = false
             allItems = bridge.queryApps(startTs: bar.startTs, endTs: bar.endTs, excludeProxy: excludeProxy, maxCount: 512)
         } else {

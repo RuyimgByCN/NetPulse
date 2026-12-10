@@ -25,6 +25,14 @@ private final class FloatingSpeedPanel: NSPanel {
 
 @MainActor
 final class FloatingSpeedView: NSView {
+    private static let horizontalPad: CGFloat = 5.0
+    private static let arrowSpacing: CGFloat = 1.5
+    private static let speedFont: CTFont = NSFont.monospacedDigitSystemFont(ofSize: 9.5, weight: .medium) as CTFont
+    private static let pausedFont: CTFont = NSFont.systemFont(ofSize: 9.5, weight: .medium) as CTFont
+    private static let arrowColumnWidth: CGFloat = ceil(
+        max(measureWidth("↑", font: speedFont), measureWidth("↓", font: speedFont)) + arrowSpacing
+    )
+
     private var rxText: String = "0 B/s"
     private var txText: String = "0 B/s"
     private var rxBps: UInt64 = 0
@@ -32,9 +40,7 @@ final class FloatingSpeedView: NSView {
     private var paused = false
     private var dimIdle = false
     private var highlightThresholdBps: UInt64 = 0
-
-    private let ctFont: CTFont = NSFont.monospacedDigitSystemFont(ofSize: 10.5, weight: .medium) as CTFont
-    private let pauseFont: CTFont = NSFont.systemFont(ofSize: 10.5, weight: .medium) as CTFont
+    private var showArrows = false
 
     private var dragStartMouseScreen: NSPoint = .zero
     private var dragStartWindowOrigin: NSPoint = .zero
@@ -59,6 +65,33 @@ final class FloatingSpeedView: NSView {
         needsDisplay = true
     }
 
+    static func preferredWidth(compact: Bool, useBits: Bool, showArrows: Bool) -> CGFloat {
+        let samples: [String]
+        switch (useBits, compact) {
+        case (true, true):
+            samples = ["999 b", "99.9 Kb", "9.99 Mb", "9.99 Gb"]
+        case (true, false):
+            samples = ["999 bps", "99.9 Kbps", "9.99 Mbps", "9.99 Gbps"]
+        case (false, true):
+            samples = ["999 B/s", "99.9 K/s", "9.99 M/s", "9.99 G/s"]
+        case (false, false):
+            samples = ["999 B/s", "99.9 KB/s", "9.99 MB/s", "9.99 GB/s"]
+        }
+
+        let maxSpeedWidth = samples.map { measureWidth($0, font: speedFont) }.max() ?? 0
+        let arrowWidth = showArrows ? arrowColumnWidth : 0
+        let pausedWidth = measureWidth(L10n.tr("⏸ 已暂停", "Paused"), font: pausedFont)
+        let contentWidth = max(maxSpeedWidth + arrowWidth, pausedWidth)
+        return ceil(contentWidth + horizontalPad * 2)
+    }
+
+    private static func measureWidth(_ text: String, font: CTFont) -> CGFloat {
+        let attrs: [CFString: Any] = [kCTFontAttributeName: font]
+        let attrStr = CFAttributedStringCreate(kCFAllocatorDefault, text as CFString, attrs as CFDictionary)!
+        let line = CTLineCreateWithAttributedString(attrStr)
+        return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+    }
+
     func setPaused(_ isPaused: Bool) {
         if paused == isPaused {
             return
@@ -73,7 +106,8 @@ final class FloatingSpeedView: NSView {
         compact: Bool,
         useBits: Bool,
         dimIdle: Bool,
-        highlightThresholdBps: UInt64
+        highlightThresholdBps: UInt64,
+        showArrows: Bool
     ) {
         let newRx = Formatters.formatSpeed(rxBps, compact: compact, useBits: useBits)
         let newTx = Formatters.formatSpeed(txBps, compact: compact, useBits: useBits)
@@ -90,12 +124,14 @@ final class FloatingSpeedView: NSView {
             newRxHigh != oldRxHigh ||
             newIdle != oldIdle ||
             dimIdle != self.dimIdle ||
-            highlightThresholdBps != self.highlightThresholdBps
+            highlightThresholdBps != self.highlightThresholdBps ||
+            showArrows != self.showArrows
 
         self.rxBps = rxBps
         self.txBps = txBps
         self.dimIdle = dimIdle
         self.highlightThresholdBps = highlightThresholdBps
+        self.showArrows = showArrows
         self.rxText = newRx
         self.txText = newTx
 
@@ -108,7 +144,7 @@ final class FloatingSpeedView: NSView {
         super.draw(dirtyRect)
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
 
-        let borderPath = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 11, yRadius: 11)
+        let borderPath = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 8, yRadius: 8)
         borderPath.lineWidth = 0.5
         NSColor.separatorColor.withAlphaComponent(0.55).setStroke()
         borderPath.stroke()
@@ -119,16 +155,16 @@ final class FloatingSpeedView: NSView {
 
         let w = bounds.width
         let h = bounds.height
-        let leftPad: CGFloat = 9
-        let rightPad: CGFloat = 9
+        let leftPad = Self.horizontalPad
+        let rightPad = Self.horizontalPad
 
         if paused {
             drawCenteredLine(
-                "⏸ 已暂停",
-                font: pauseFont,
+                L10n.tr("⏸ 已暂停", "Paused"),
+                font: Self.pausedFont,
                 color: NSColor.secondaryLabelColor.cgColor,
                 inWidth: w,
-                y: (h - 8.5) * 0.5,
+                y: (h - 7.5) * 0.5,
                 ctx: ctx
             )
             return
@@ -145,16 +181,20 @@ final class FloatingSpeedView: NSView {
         let txTextColor = txHigh ? NetPulseColors.uploadPink.cgColor : baseTextColor
         let rxTextColor = rxHigh ? NetPulseColors.downloadGreen.cgColor : baseTextColor
 
-        let topBaseline: CGFloat = h - 14.5
-        let bottomBaseline: CGFloat = 6.5
-        let valueX = leftPad + 11
+        let topBaseline: CGFloat = h - 11.5
+        let bottomBaseline: CGFloat = 4.5
+        let valueX = showArrows ? (leftPad + Self.arrowColumnWidth) : leftPad
         let valueW = max(1, w - valueX - rightPad)
 
-        drawLine("↑", font: ctFont, color: txArrowColor, x: leftPad, y: topBaseline, rightAlignedInWidth: nil, ctx: ctx)
-        drawLine(txText, font: ctFont, color: txTextColor, x: valueX, y: topBaseline, rightAlignedInWidth: valueW, ctx: ctx)
+        if showArrows {
+            drawLine("↑", font: Self.speedFont, color: txArrowColor, x: leftPad, y: topBaseline, rightAlignedInWidth: nil, ctx: ctx)
+        }
+        drawLine(txText, font: Self.speedFont, color: txTextColor, x: valueX, y: topBaseline, rightAlignedInWidth: valueW, ctx: ctx)
 
-        drawLine("↓", font: ctFont, color: rxArrowColor, x: leftPad, y: bottomBaseline, rightAlignedInWidth: nil, ctx: ctx)
-        drawLine(rxText, font: ctFont, color: rxTextColor, x: valueX, y: bottomBaseline, rightAlignedInWidth: valueW, ctx: ctx)
+        if showArrows {
+            drawLine("↓", font: Self.speedFont, color: rxArrowColor, x: leftPad, y: bottomBaseline, rightAlignedInWidth: nil, ctx: ctx)
+        }
+        drawLine(rxText, font: Self.speedFont, color: rxTextColor, x: valueX, y: bottomBaseline, rightAlignedInWidth: valueW, ctx: ctx)
     }
 
     private func drawLine(
@@ -247,7 +287,7 @@ final class FloatingSpeedView: NSView {
 
 @MainActor
 final class FloatingSpeedWindowController: NSWindowController {
-    private static let panelSize = NSSize(width: 104, height: 38)
+    private static let panelHeight: CGFloat = 30
 
     private let panel: FloatingSpeedPanel
     private let speedView: FloatingSpeedView
@@ -260,17 +300,23 @@ final class FloatingSpeedWindowController: NSWindowController {
     var anchorView: NSView { speedView }
 
     init() {
-        let initialOrigin = Self.initialOrigin(for: Self.panelSize)
-        let frame = NSRect(origin: initialOrigin, size: Self.panelSize)
+        let initialWidth = FloatingSpeedView.preferredWidth(
+            compact: NetCoreBridge.shared.compactStatusUnits,
+            useBits: NetCoreBridge.shared.useBitsPerSecond,
+            showArrows: NetCoreBridge.shared.showFloatingArrows
+        )
+        let initialSize = NSSize(width: initialWidth, height: Self.panelHeight)
+        let initialOrigin = Self.initialOrigin(for: initialSize)
+        let frame = NSRect(origin: initialOrigin, size: initialSize)
         let panel = FloatingSpeedPanel(contentRect: frame)
-        let speedView = FloatingSpeedView(frame: NSRect(origin: .zero, size: Self.panelSize))
+        let speedView = FloatingSpeedView(frame: NSRect(origin: .zero, size: initialSize))
 
-        let effectView = NSVisualEffectView(frame: NSRect(origin: .zero, size: Self.panelSize))
+        let effectView = NSVisualEffectView(frame: NSRect(origin: .zero, size: initialSize))
         effectView.material = .popover
         effectView.blendingMode = .behindWindow
         effectView.state = .active
         effectView.wantsLayer = true
-        effectView.layer?.cornerRadius = 11
+        effectView.layer?.cornerRadius = 8
         effectView.layer?.masksToBounds = true
 
         speedView.autoresizingMask = [.width, .height]
@@ -315,16 +361,42 @@ final class FloatingSpeedWindowController: NSWindowController {
         compact: Bool,
         useBits: Bool,
         dimIdle: Bool,
-        highlightThresholdBps: UInt64
+        highlightThresholdBps: UInt64,
+        showArrows: Bool
     ) {
+        resizeIfNeeded(
+            forWidth: FloatingSpeedView.preferredWidth(
+                compact: compact,
+                useBits: useBits,
+                showArrows: showArrows
+            )
+        )
         speedView.update(
             rxBps: rxBps,
             txBps: txBps,
             compact: compact,
             useBits: useBits,
             dimIdle: dimIdle,
-            highlightThresholdBps: highlightThresholdBps
+            highlightThresholdBps: highlightThresholdBps,
+            showArrows: showArrows
         )
+    }
+
+    private func resizeIfNeeded(forWidth targetWidth: CGFloat) {
+        let oldFrame = panel.frame
+        guard abs(oldFrame.width - targetWidth) > 0.5 else { return }
+        let screenFrame = (panel.screen ?? NSScreen.main ?? NSScreen.screens.first)?.visibleFrame
+            ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let newX = oldFrame.midX >= screenFrame.midX
+            ? (oldFrame.maxX - targetWidth)
+            : oldFrame.origin.x
+        let newFrame = NSRect(x: newX, y: oldFrame.origin.y, width: targetWidth, height: oldFrame.height)
+        panel.setFrame(newFrame, display: true)
+        panel.invalidateShadow()
+        speedView.needsDisplay = true
+        if NetCoreBridge.shared.floatingWindowOrigin != nil {
+            NetCoreBridge.shared.floatingWindowOrigin = newFrame.origin
+        }
     }
 
     func preferredPopoverEdge() -> NSRectEdge {

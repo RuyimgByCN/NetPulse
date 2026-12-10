@@ -58,6 +58,11 @@ package_dmg() {
 <dict>
     <key>CFBundleDevelopmentRegion</key>
     <string>zh_CN</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>zh_CN</string>
+        <string>en</string>
+    </array>
     <key>CFBundleExecutable</key>
     <string>NetPulse</string>
     <key>CFBundleIconFile</key>

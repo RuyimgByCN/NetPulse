@@ -9,18 +9,23 @@ final class FloatingAppListViewController: NSViewController, NSTableViewDataSour
     var onOpenPreferences: (() -> Void)?
     var onQuit: (() -> Void)?
 
-    private let appTrackingBtn = NSButton(title: "应用流量列表 • On", target: nil, action: nil)
+    private let appTrackingBtn = NSButton(title: L10n.tr("应用流量列表 • On", "App Traffic • On"), target: nil, action: nil)
     private let speedSummaryLabel = NSTextField(labelWithString: "↑ 0 B/s  ↓ 0 B/s")
     private let pauseBtn = NSButton()
 
-    private let hideSystemBtn = NSButton(checkboxWithTitle: "隐藏系统", target: nil, action: nil)
-    private let hideProxyBtn = NSButton(checkboxWithTitle: "隐藏代理", target: nil, action: nil)
-    private let sortControl = NSSegmentedControl(labels: ["实时", "总量", "↓下行", "↑上行"], trackingMode: .selectOne, target: nil, action: nil)
+    private let hideSystemBtn = NSButton(checkboxWithTitle: L10n.tr("隐藏系统", "Hide Sys"), target: nil, action: nil)
+    private let hideProxyBtn = NSButton(checkboxWithTitle: L10n.tr("隐藏代理", "Hide Proxy"), target: nil, action: nil)
+    private let sortControl = NSSegmentedControl(
+        labels: [L10n.tr("实时", "Live"), L10n.tr("总量", "Total"), L10n.tr("↓下行", "↓In"), L10n.tr("↑上行", "↑Out")],
+        trackingMode: .selectOne,
+        target: nil,
+        action: nil
+    )
 
     private let tableView = NSTableView()
     private let scrollView = NSScrollView()
-    private let emptyLabel = NSTextField(labelWithString: "暂无活跃应用流量")
-    private let trackingOffLabel = NSTextField(labelWithString: "App 数据用量追踪已关闭（点击上方开启）")
+    private let emptyLabel = NSTextField(labelWithString: L10n.tr("暂无活跃应用流量", "No active app traffic"))
+    private let trackingOffLabel = NSTextField(labelWithString: L10n.tr("App 数据用量追踪已关闭（点击上方开启）", "App traffic tracking is off (click above to enable)"))
 
     private var displayedItems: [AppTrafficItem] = []
     private var refreshTimer: DispatchSourceTimer?
@@ -149,17 +154,17 @@ final class FloatingAppListViewController: NSViewController, NSTableViewDataSour
         footerDiv.translatesAutoresizingMaskIntoConstraints = false
         footerDiv.boxType = .separator
 
-        let historyBtn = NSButton(title: "历史统计", target: self, action: #selector(openHistory))
+        let historyBtn = NSButton(title: L10n.tr("历史统计", "History"), target: self, action: #selector(openHistory))
         historyBtn.translatesAutoresizingMaskIntoConstraints = false
         historyBtn.bezelStyle = .rounded
         historyBtn.controlSize = .small
 
-        let prefsBtn = NSButton(title: "偏好设置", target: self, action: #selector(openPrefs))
+        let prefsBtn = NSButton(title: L10n.tr("偏好设置", "Preferences"), target: self, action: #selector(openPrefs))
         prefsBtn.translatesAutoresizingMaskIntoConstraints = false
         prefsBtn.bezelStyle = .rounded
         prefsBtn.controlSize = .small
 
-        let quitBtn = NSButton(title: "退出", target: self, action: #selector(quitApp))
+        let quitBtn = NSButton(title: L10n.tr("退出", "Quit"), target: self, action: #selector(quitApp))
         quitBtn.translatesAutoresizingMaskIntoConstraints = false
         quitBtn.bezelStyle = .rounded
         quitBtn.controlSize = .small
@@ -228,14 +233,17 @@ final class FloatingAppListViewController: NSViewController, NSTableViewDataSour
 
     func updatePauseButtonAppearance() {
         let symbol = bridge.isPaused ? "play.fill" : "pause.fill"
-        let img = NSImage(systemSymbolName: symbol, accessibilityDescription: bridge.isPaused ? "恢复" : "暂停")
+        let img = NSImage(
+            systemSymbolName: symbol,
+            accessibilityDescription: bridge.isPaused ? L10n.tr("恢复", "Resume") : L10n.tr("暂停", "Pause")
+        )
         pauseBtn.image = img
         pauseBtn.contentTintColor = bridge.isPaused ? NetPulseColors.accentBlue : .labelColor
     }
 
     func updateInterfaceSnapshot(_ snap: np_if_snapshot_t) {
         if bridge.isPaused {
-            speedSummaryLabel.stringValue = "已暂停"
+            speedSummaryLabel.stringValue = L10n.tr("已暂停", "Paused")
             return
         }
         let upStr = Formatters.formatSpeed(snap.tx_bps, compact: bridge.compactStatusUnits, useBits: bridge.useBitsPerSecond)
@@ -249,7 +257,9 @@ final class FloatingAppListViewController: NSViewController, NSTableViewDataSour
         sortControl.selectedSegment = bridge.floatingAppSortMode.rawValue
 
         let trackingOn = bridge.appTrackingEnabled
-        appTrackingBtn.title = trackingOn ? "应用流量列表 • On" : "应用流量列表 • Off"
+        appTrackingBtn.title = trackingOn
+            ? L10n.tr("应用流量列表 • On", "App Traffic • On")
+            : L10n.tr("应用流量列表 • Off", "App Traffic • Off")
         appTrackingBtn.contentTintColor = trackingOn ? NetPulseColors.accentBlue : .secondaryLabelColor
         scrollView.isHidden = !trackingOn
         trackingOffLabel.isHidden = trackingOn

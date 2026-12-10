@@ -56,7 +56,7 @@ final class AppIconCache {
 final class AppTrafficRowView: NSTableCellView {
     private let iconView = NSImageView()
     private let nameLabel = NSTextField(labelWithString: "")
-    private let badgeLabel = NSTextField(labelWithString: "代理")
+    private let badgeLabel = NSTextField(labelWithString: L10n.tr("代理", "Proxy"))
     private let totalBytesLabel = NSTextField(labelWithString: "")
     private let speedLabel = NSTextField(labelWithString: "")
     private let divider = DottedDividerView()
@@ -123,7 +123,7 @@ final class AppTrafficRowView: NSTableCellView {
 
             badgeLabel.leadingAnchor.constraint(equalTo: nameLabel.trailingAnchor, constant: 6),
             badgeLabel.centerYAnchor.constraint(equalTo: nameLabel.centerYAnchor),
-            badgeLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 30),
+            badgeLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 36),
             badgeLabel.trailingAnchor.constraint(lessThanOrEqualTo: speedLabel.leadingAnchor, constant: -8),
 
             totalBytesLabel.leadingAnchor.constraint(equalTo: nameLabel.leadingAnchor),
@@ -153,9 +153,9 @@ final class AppTrafficRowView: NSTableCellView {
         case .total:
             totalBytesLabel.stringValue = Formatters.formatBytes(item.totalBytes)
         case .download:
-            totalBytesLabel.stringValue = "↓ \(Formatters.formatBytes(item.totalRx)) · 总 \(Formatters.formatBytes(item.totalBytes))"
+            totalBytesLabel.stringValue = "↓ \(Formatters.formatBytes(item.totalRx)) · \(L10n.tr("总", "Total")) \(Formatters.formatBytes(item.totalBytes))"
         case .upload:
-            totalBytesLabel.stringValue = "↑ \(Formatters.formatBytes(item.totalTx)) · 总 \(Formatters.formatBytes(item.totalBytes))"
+            totalBytesLabel.stringValue = "↑ \(Formatters.formatBytes(item.totalTx)) · \(L10n.tr("总", "Total")) \(Formatters.formatBytes(item.totalBytes))"
         }
 
         let upStr = Formatters.formatSpeedCompactNoPerSec(item.txBps)
@@ -183,20 +183,22 @@ final class AppRowContextMenuHandler: NSObject {
         menu.addItem(header)
         menu.addItem(.separator())
 
-        let toggleTitle = item.isProxy ? "取消代理进程标记" : "标记为代理进程"
+        let toggleTitle = item.isProxy
+            ? L10n.tr("取消代理进程标记", "Unmark as Proxy")
+            : L10n.tr("标记为代理进程", "Mark as Proxy")
         let toggleItem = NSMenuItem(title: toggleTitle, action: #selector(toggleProxy), keyEquivalent: "")
         toggleItem.target = self
         menu.addItem(toggleItem)
 
         let diskPath = !item.bundlePath.isEmpty ? item.bundlePath : (item.appKey.hasPrefix("/") ? item.appKey : "")
         if !diskPath.isEmpty && FileManager.default.fileExists(atPath: diskPath) {
-            let revealItem = NSMenuItem(title: "在访达中显示", action: #selector(revealInFinder), keyEquivalent: "")
+            let revealItem = NSMenuItem(title: L10n.tr("在访达中显示", "Show in Finder"), action: #selector(revealInFinder), keyEquivalent: "")
             revealItem.target = self
             revealItem.representedObject = diskPath
             menu.addItem(revealItem)
         }
 
-        let copyItem = NSMenuItem(title: "复制路径 / 进程名", action: #selector(copyIdentifier), keyEquivalent: "")
+        let copyItem = NSMenuItem(title: L10n.tr("复制路径 / 进程名", "Copy Path / Process Name"), action: #selector(copyIdentifier), keyEquivalent: "")
         copyItem.target = self
         menu.addItem(copyItem)
     }
@@ -229,19 +231,19 @@ final class PopoverViewController: NSViewController, NSTableViewDataSource, NSTa
     var onQuit: (() -> Void)?
 
     // Header
-    private let networkTagLabel = NSTextField(labelWithString: "网络")
+    private let networkTagLabel = NSTextField(labelWithString: L10n.tr("网络", "Network"))
     private let ifaceTitleLabel = NSTextField(labelWithString: "Wi-Fi")
-    private let privacyTextLabel = NSTextField(labelWithString: "已隐藏")
+    private let privacyTextLabel = NSTextField(labelWithString: L10n.tr("已隐藏", "Hidden"))
     private let privacyToggleBtn = NSButton(title: "•••", target: nil, action: nil)
     private let probeRefreshBtn = NSButton()
     private let pauseBtn = NSButton()
     private let headerDetailStack = NSStackView()
-    private let probingLabel = NSTextField(labelWithString: "检测出口中...")
+    private let probingLabel = NSTextField(labelWithString: L10n.tr("检测出口中...", "Probing exit..."))
     private let directExitRow = NSStackView()
-    private let directBadge = NSTextField(labelWithString: "正常出口")
+    private let directBadge = NSTextField(labelWithString: L10n.tr("正常出口", "Direct"))
     private let directExitLabel = NSTextField(labelWithString: "")
     private let proxyExitRow = NSStackView()
-    private let proxyBadge = NSTextField(labelWithString: "代理出口")
+    private let proxyBadge = NSTextField(labelWithString: L10n.tr("代理出口", "Proxy"))
     private let proxyExitLabel = NSTextField(labelWithString: "")
 
     // Upload Row
@@ -257,23 +259,28 @@ final class PopoverViewController: NSViewController, NSTableViewDataSource, NSTa
     private let downSparkline = SingleSeriesSparklineView(color: NetPulseColors.downloadGreen)
 
     // 24H Usage
-    private let usageTitleLabel = NSTextField(labelWithString: "数据用量")
+    private let usageTitleLabel = NSTextField(labelWithString: L10n.tr("数据用量", "Data Usage"))
     private let up24Bars = HourlyUsageBarsView(color: NetPulseColors.uploadPink)
     private let down24Bars = HourlyUsageBarsView(color: NetPulseColors.downloadGreen)
-    private let up24Title = NSTextField(labelWithString: "上载")
-    private let down24Title = NSTextField(labelWithString: "下载")
+    private let up24Title = NSTextField(labelWithString: L10n.tr("上载", "Upload"))
+    private let down24Title = NSTextField(labelWithString: L10n.tr("下载", "Download"))
     private let up24TotalLabel = NSTextField(labelWithString: "0 B")
     private let down24TotalLabel = NSTextField(labelWithString: "0 B")
 
     // App Tracking
-    private let appTrackingBtn = NSButton(title: "App 数据用量追踪 • On", target: nil, action: nil)
+    private let appTrackingBtn = NSButton(title: L10n.tr("App 数据用量追踪 • On", "App Traffic • On"), target: nil, action: nil)
     private let historyChevronBtn = NSButton()
-    private let hideSystemBtn = NSButton(checkboxWithTitle: "隐藏系统", target: nil, action: nil)
-    private let hideProxyBtn = NSButton(checkboxWithTitle: "隐藏代理", target: nil, action: nil)
-    private let sortControl = NSSegmentedControl(labels: ["总量", "↓下行", "↑上行"], trackingMode: .selectOne, target: nil, action: nil)
+    private let hideSystemBtn = NSButton(checkboxWithTitle: L10n.tr("隐藏系统", "Hide Sys"), target: nil, action: nil)
+    private let hideProxyBtn = NSButton(checkboxWithTitle: L10n.tr("隐藏代理", "Hide Proxy"), target: nil, action: nil)
+    private let sortControl = NSSegmentedControl(
+        labels: [L10n.tr("总量", "Total"), L10n.tr("↓下行", "↓Down"), L10n.tr("↑上行", "↑Up")],
+        trackingMode: .selectOne,
+        target: nil,
+        action: nil
+    )
     private let tableView = NSTableView()
     private let scrollView = NSScrollView()
-    private let trackingOffLabel = NSTextField(labelWithString: "App 数据用量追踪已关闭（点击上方开启）")
+    private let trackingOffLabel = NSTextField(labelWithString: L10n.tr("App 数据用量追踪已关闭（点击上方开启）", "App traffic tracking is off (click above to enable)"))
 
     private var displayedItems: [AppTrafficItem] = []
     private var refreshTimer: DispatchSourceTimer?
@@ -349,7 +356,10 @@ final class PopoverViewController: NSViewController, NSTableViewDataSource, NSTa
 
         probeRefreshBtn.translatesAutoresizingMaskIntoConstraints = false
         probeRefreshBtn.isBordered = false
-        probeRefreshBtn.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: "检测出口 IP 与延迟")
+        probeRefreshBtn.image = NSImage(
+            systemSymbolName: "arrow.clockwise",
+            accessibilityDescription: L10n.tr("检测出口 IP 与延迟", "Probe Exit IP & Latency")
+        )
         probeRefreshBtn.contentTintColor = .secondaryLabelColor
         probeRefreshBtn.setContentHuggingPriority(.required, for: .horizontal)
         probeRefreshBtn.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -512,7 +522,10 @@ final class PopoverViewController: NSViewController, NSTableViewDataSource, NSTa
 
         historyChevronBtn.translatesAutoresizingMaskIntoConstraints = false
         historyChevronBtn.isBordered = false
-        historyChevronBtn.image = NSImage(systemSymbolName: "chevron.right", accessibilityDescription: "查看历史")
+        historyChevronBtn.image = NSImage(
+            systemSymbolName: "chevron.right",
+            accessibilityDescription: L10n.tr("查看历史", "View History")
+        )
         historyChevronBtn.contentTintColor = NetPulseColors.accentBlue
         historyChevronBtn.target = self
         historyChevronBtn.action = #selector(openHistory)
@@ -574,17 +587,17 @@ final class PopoverViewController: NSViewController, NSTableViewDataSource, NSTa
         footerDiv.translatesAutoresizingMaskIntoConstraints = false
         footerDiv.boxType = .separator
 
-        let historyBtn = NSButton(title: "历史统计", target: self, action: #selector(openHistory))
+        let historyBtn = NSButton(title: L10n.tr("历史统计", "History"), target: self, action: #selector(openHistory))
         historyBtn.translatesAutoresizingMaskIntoConstraints = false
         historyBtn.bezelStyle = .rounded
         historyBtn.controlSize = .small
 
-        let prefsBtn = NSButton(title: "偏好设置", target: self, action: #selector(openPrefs))
+        let prefsBtn = NSButton(title: L10n.tr("偏好设置", "Preferences"), target: self, action: #selector(openPrefs))
         prefsBtn.translatesAutoresizingMaskIntoConstraints = false
         prefsBtn.bezelStyle = .rounded
         prefsBtn.controlSize = .small
 
-        let quitBtn = NSButton(title: "退出", target: self, action: #selector(quitApp))
+        let quitBtn = NSButton(title: L10n.tr("退出", "Quit"), target: self, action: #selector(quitApp))
         quitBtn.translatesAutoresizingMaskIntoConstraints = false
         quitBtn.bezelStyle = .rounded
         quitBtn.controlSize = .small
@@ -741,7 +754,10 @@ final class PopoverViewController: NSViewController, NSTableViewDataSource, NSTa
 
     func updatePauseButtonAppearance() {
         let symbol = bridge.isPaused ? "play.fill" : "pause.fill"
-        let img = NSImage(systemSymbolName: symbol, accessibilityDescription: bridge.isPaused ? "恢复" : "暂停")
+        let img = NSImage(
+            systemSymbolName: symbol,
+            accessibilityDescription: bridge.isPaused ? L10n.tr("恢复", "Resume") : L10n.tr("暂停", "Pause")
+        )
         pauseBtn.image = img
         pauseBtn.contentTintColor = bridge.isPaused ? NetPulseColors.accentBlue : .labelColor
     }
@@ -752,14 +768,14 @@ final class PopoverViewController: NSViewController, NSTableViewDataSource, NSTa
         ifaceTitleLabel.stringValue = Formatters.interfaceDisplayName(for: ifaceBSD)
 
         if bridge.isPaused {
-            privacyTextLabel.stringValue = "已暂停"
+            privacyTextLabel.stringValue = L10n.tr("已暂停", "Paused")
             privacyTextLabel.toolTip = nil
             probeRefreshBtn.isHidden = true
             probingLabel.isHidden = true
             directExitRow.isHidden = true
             proxyExitRow.isHidden = true
         } else if bridge.isPrivacyHidden {
-            privacyTextLabel.stringValue = "已隐藏"
+            privacyTextLabel.stringValue = L10n.tr("已隐藏", "Hidden")
             privacyTextLabel.toolTip = nil
             probeRefreshBtn.isHidden = true
             probingLabel.isHidden = true
@@ -768,7 +784,7 @@ final class PopoverViewController: NSViewController, NSTableViewDataSource, NSTa
         } else {
             probeRefreshBtn.isHidden = false
             let parts = [ip, ifaceBSD].filter { !$0.isEmpty }
-            let localText = parts.isEmpty ? "未连接" : parts.joined(separator: " · ")
+            let localText = parts.isEmpty ? L10n.tr("未连接", "Disconnected") : parts.joined(separator: " · ")
             privacyTextLabel.stringValue = localText
             privacyTextLabel.toolTip = localText
 
@@ -779,7 +795,9 @@ final class PopoverViewController: NSViewController, NSTableViewDataSource, NSTa
             } else if let probe = lastProbeResult {
                 probingLabel.isHidden = true
 
-                directBadge.stringValue = probe.isProxyActive ? "正常出口" : "公网出口"
+                directBadge.stringValue = probe.isProxyActive
+                    ? L10n.tr("正常出口", "Direct")
+                    : L10n.tr("公网出口", "Public")
                 let directText = formatEndpoint(probe.direct)
                 directExitLabel.stringValue = directText
                 directExitLabel.toolTip = directText
@@ -838,7 +856,9 @@ final class PopoverViewController: NSViewController, NSTableViewDataSource, NSTa
         down24TotalLabel.stringValue = Formatters.formatBytes(usage.totalRx)
 
         let trackingOn = bridge.appTrackingEnabled
-        appTrackingBtn.title = trackingOn ? "App 数据用量追踪 • On" : "App 数据用量追踪 • Off"
+        appTrackingBtn.title = trackingOn
+            ? L10n.tr("App 数据用量追踪 • On", "App Traffic • On")
+            : L10n.tr("App 数据用量追踪 • Off", "App Traffic • Off")
         appTrackingBtn.contentTintColor = trackingOn ? NetPulseColors.accentBlue : .secondaryLabelColor
         scrollView.isHidden = !trackingOn
         trackingOffLabel.isHidden = trackingOn
@@ -912,7 +932,7 @@ final class PopoverViewController: NSViewController, NSTableViewDataSource, NSTa
         if let ms = info.latencyMs {
             parts.append("\(ms)ms")
         }
-        return parts.isEmpty ? "检测失败" : parts.joined(separator: " · ")
+        return parts.isEmpty ? L10n.tr("检测失败", "Failed") : parts.joined(separator: " · ")
     }
 
     private func runNetworkProbe() {

@@ -2,20 +2,68 @@ import AppKit
 
 @MainActor
 final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
+    private static let repoURL = URL(string: "https://github.com/RuyimgByCN/NetPulse")!
+
     private let bridge = NetCoreBridge.shared
     var onClose: (() -> Void)?
 
-    private let launchAtLoginCheck = NSButton(checkboxWithTitle: "登录 macOS 时自动启动 NetPulse", target: nil, action: nil)
-    private let showMenuBarCheck = NSButton(checkboxWithTitle: "显示顶部菜单栏网速", target: nil, action: nil)
-    private let showStatusBarArrowsCheck = NSButton(checkboxWithTitle: "显示状态栏上下行图标（↑ / ↓）", target: nil, action: nil)
-    private let showFloatingCheck = NSButton(checkboxWithTitle: "显示桌面悬浮窗网速（点击显示应用列表，可拖动）", target: nil, action: nil)
-    private let compactUnitCheck = NSButton(checkboxWithTitle: "使用紧凑速率单位（K/s、M/s 或 Kb、Mb）", target: nil, action: nil)
-    private let bitsUnitCheck = NSButton(checkboxWithTitle: "使用比特速率单位（Kbps / Mbps）", target: nil, action: nil)
-    private let dimIdleCheck = NSButton(checkboxWithTitle: "空闲时淡显网速", target: nil, action: nil)
-    private let highlightCheck = NSButton(checkboxWithTitle: "高流量高亮网速（阈值 MB/s）:", target: nil, action: nil)
+    private let launchAtLoginCheck = NSButton(
+        checkboxWithTitle: L10n.tr("登录 macOS 时自动启动 NetPulse", "Launch NetPulse at macOS login"),
+        target: nil,
+        action: nil
+    )
+    private let showMenuBarCheck = NSButton(
+        checkboxWithTitle: L10n.tr("显示顶部菜单栏网速", "Show speed in menu bar"),
+        target: nil,
+        action: nil
+    )
+    private let showStatusBarArrowsCheck = NSButton(
+        checkboxWithTitle: L10n.tr("显示状态栏上下行图标（↑ / ↓）", "Show menu bar up/down arrows (↑ / ↓)"),
+        target: nil,
+        action: nil
+    )
+    private let showFloatingCheck = NSButton(
+        checkboxWithTitle: L10n.tr("显示桌面悬浮窗网速（点击显示应用列表，可拖动）", "Show floating speed window (draggable, click for app list)"),
+        target: nil,
+        action: nil
+    )
+    private let showFloatingArrowsCheck = NSButton(
+        checkboxWithTitle: L10n.tr("显示悬浮窗上下行图标（↑ / ↓）", "Show floating window up/down arrows (↑ / ↓)"),
+        target: nil,
+        action: nil
+    )
+    private let compactUnitCheck = NSButton(
+        checkboxWithTitle: L10n.tr("使用紧凑速率单位（K/s、M/s 或 Kb、Mb）", "Use compact speed units (K/s, M/s or Kb, Mb)"),
+        target: nil,
+        action: nil
+    )
+    private let bitsUnitCheck = NSButton(
+        checkboxWithTitle: L10n.tr("使用比特速率单位（Kbps / Mbps）", "Use bits per second (Kbps / Mbps)"),
+        target: nil,
+        action: nil
+    )
+    private let dimIdleCheck = NSButton(
+        checkboxWithTitle: L10n.tr("空闲时淡显网速", "Dim speed display when idle"),
+        target: nil,
+        action: nil
+    )
+    private let highlightCheck = NSButton(
+        checkboxWithTitle: L10n.tr("高流量高亮网速（阈值 MB/s）:", "Highlight high traffic (threshold MB/s):"),
+        target: nil,
+        action: nil
+    )
     private let highlightThresholdField = NSTextField()
-    private let appTrackingCheck = NSButton(checkboxWithTitle: "启用 App 数据用量追踪（实时监控各应用流量）", target: nil, action: nil)
-    private let privacyHiddenCheck = NSButton(checkboxWithTitle: "默认隐藏面板中的 IP 与出口信息", target: nil, action: nil)
+    private let appTrackingCheck = NSButton(
+        checkboxWithTitle: L10n.tr("启用 App 数据用量追踪（实时监控各应用流量）", "Enable per-app traffic tracking"),
+        target: nil,
+        action: nil
+    )
+    private let privacyHiddenCheck = NSButton(
+        checkboxWithTitle: L10n.tr("默认隐藏面板中的 IP 与出口信息", "Hide IP and exit info in popover by default"),
+        target: nil,
+        action: nil
+    )
+    private let languagePopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let ifaceModePopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let specificIfacePopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let proxyTokensField = NSTextField()
@@ -25,12 +73,12 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
 
     convenience init() {
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 520, height: 670),
+            contentRect: NSRect(x: 0, y: 0, width: 560, height: 730),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
         )
-        win.title = "NetPulse 偏好设置"
+        win.title = L10n.tr("NetPulse 偏好设置", "NetPulse Preferences")
         win.center()
         self.init(window: win)
         win.delegate = self
@@ -62,6 +110,10 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         showFloatingCheck.target = self
         showFloatingCheck.action = #selector(showFloatingToggled)
 
+        showFloatingArrowsCheck.translatesAutoresizingMaskIntoConstraints = false
+        showFloatingArrowsCheck.target = self
+        showFloatingArrowsCheck.action = #selector(showFloatingArrowsToggled)
+
         compactUnitCheck.translatesAutoresizingMaskIntoConstraints = false
         compactUnitCheck.target = self
         compactUnitCheck.action = #selector(compactUnitsToggled)
@@ -92,15 +144,28 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         privacyHiddenCheck.target = self
         privacyHiddenCheck.action = #selector(privacyHiddenToggled)
 
-        let ifaceTitle = NSTextField(labelWithString: "全局网速统计网卡:")
+        let languageTitle = NSTextField(labelWithString: L10n.tr("界面语言:", "Language:"))
+        languageTitle.translatesAutoresizingMaskIntoConstraints = false
+        languageTitle.font = .systemFont(ofSize: 12.5, weight: .medium)
+
+        languagePopup.translatesAutoresizingMaskIntoConstraints = false
+        languagePopup.addItems(withTitles: [
+            L10n.tr("跟随系统", "Follow System"),
+            "简体中文",
+            "English"
+        ])
+        languagePopup.target = self
+        languagePopup.action = #selector(languageChanged)
+
+        let ifaceTitle = NSTextField(labelWithString: L10n.tr("全局网速统计网卡:", "Global Speed Interface:"))
         ifaceTitle.translatesAutoresizingMaskIntoConstraints = false
         ifaceTitle.font = .systemFont(ofSize: 12.5, weight: .medium)
 
         ifaceModePopup.translatesAutoresizingMaskIntoConstraints = false
         ifaceModePopup.addItems(withTitles: [
-            "仅物理网卡（推荐，防代理/TUN 翻倍）",
-            "全部非回环网卡",
-            "指定单个网卡"
+            L10n.tr("仅物理网卡（推荐，防代理/TUN 翻倍）", "Physical Only (Recommended)"),
+            L10n.tr("全部非回环网卡", "All Non-Loopback Interfaces"),
+            L10n.tr("指定单个网卡", "Specific Interface")
         ])
         ifaceModePopup.target = self
         ifaceModePopup.action = #selector(ifaceModeChanged)
@@ -109,25 +174,37 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         specificIfacePopup.target = self
         specificIfacePopup.action = #selector(specificIfaceChanged)
 
-        let proxyTitle = NSTextField(labelWithString: "自定义代理内核进程名（逗号分隔，也可在面板中右键应用一键标记）:")
+        let proxyTitle = NSTextField(wrappingLabelWithString: L10n.tr(
+            "自定义代理内核进程名（逗号分隔，也可在面板中右键应用一键标记）:",
+            "Custom proxy process names (comma-separated, or right-click an app row):"
+        ))
         proxyTitle.translatesAutoresizingMaskIntoConstraints = false
         proxyTitle.font = .systemFont(ofSize: 12.5, weight: .medium)
 
         proxyTokensField.translatesAutoresizingMaskIntoConstraints = false
-        proxyTokensField.placeholderString = "例如: clash, mihomo, custom-tunnel"
+        proxyTokensField.placeholderString = L10n.tr(
+            "例如: clash, mihomo, custom-tunnel",
+            "e.g. clash, mihomo, custom-tunnel"
+        )
         proxyTokensField.target = self
         proxyTokensField.action = #selector(textFieldsSubmitted)
 
-        let proxyHint = NSTextField(wrappingLabelWithString: "内置已自动识别: verge-mihomo, clash, mihomo, surge, sing-box, v2ray, xray, stash, shadowsocks, trojan, hysteria, zerotier-one, tailscaled, wireguard, openvpn 等。")
+        let proxyHint = NSTextField(wrappingLabelWithString: L10n.tr(
+            "内置已自动识别: verge-mihomo, clash, mihomo, surge, sing-box, v2ray, xray, stash, shadowsocks, trojan, hysteria, zerotier-one, tailscaled, wireguard, openvpn 等。",
+            "Built-in detection includes: verge-mihomo, clash, mihomo, surge, sing-box, v2ray, xray, stash, shadowsocks, trojan, hysteria, zerotier-one, tailscaled, wireguard, openvpn, etc."
+        ))
         proxyHint.translatesAutoresizingMaskIntoConstraints = false
         proxyHint.font = .systemFont(ofSize: 11)
         proxyHint.textColor = .secondaryLabelColor
 
-        let quotaTitle = NSTextField(labelWithString: "流量配额提醒（物理网卡，填 0 表示关闭，达到 80% / 100% 时发送系统通知）:")
+        let quotaTitle = NSTextField(wrappingLabelWithString: L10n.tr(
+            "流量配额提醒（物理网卡，填 0 表示关闭，达到 80% / 100% 时发送系统通知）:",
+            "Data quota alerts (physical interfaces, 0 to disable, notifies at 80% / 100%):"
+        ))
         quotaTitle.translatesAutoresizingMaskIntoConstraints = false
         quotaTitle.font = .systemFont(ofSize: 12.5, weight: .medium)
 
-        let dailyLabel = NSTextField(labelWithString: "每日上限 (GB):")
+        let dailyLabel = NSTextField(labelWithString: L10n.tr("每日上限 (GB):", "Daily Limit (GB):"))
         dailyLabel.translatesAutoresizingMaskIntoConstraints = false
         dailyLabel.font = .systemFont(ofSize: 12)
 
@@ -137,7 +214,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         dailyQuotaField.target = self
         dailyQuotaField.action = #selector(textFieldsSubmitted)
 
-        let monthlyLabel = NSTextField(labelWithString: "每月上限 (GB):")
+        let monthlyLabel = NSTextField(labelWithString: L10n.tr("每月上限 (GB):", "Monthly Limit (GB):"))
         monthlyLabel.translatesAutoresizingMaskIntoConstraints = false
         monthlyLabel.font = .systemFont(ofSize: 12)
 
@@ -147,31 +224,69 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         monthlyQuotaField.target = self
         monthlyQuotaField.action = #selector(textFieldsSubmitted)
 
-        let retentionTitle = NSTextField(labelWithString: "历史数据保留周期:")
+        let retentionTitle = NSTextField(labelWithString: L10n.tr("历史数据保留周期:", "History Retention:"))
         retentionTitle.translatesAutoresizingMaskIntoConstraints = false
         retentionTitle.font = .systemFont(ofSize: 12.5, weight: .medium)
 
         retentionPopup.translatesAutoresizingMaskIntoConstraints = false
-        retentionPopup.addItems(withTitles: ["30 天", "90 天", "365 天"])
+        retentionPopup.addItems(withTitles: [
+            L10n.tr("30 天", "30 Days"),
+            L10n.tr("90 天", "90 Days"),
+            L10n.tr("365 天", "365 Days")
+        ])
         retentionPopup.target = self
         retentionPopup.action = #selector(retentionChanged)
 
-        let showDBBtn = NSButton(title: "在 Finder 中显示数据库", target: self, action: #selector(revealDB))
+        let showDBBtn = NSButton(
+            title: L10n.tr("在 Finder 中显示数据库", "Show Database in Finder"),
+            target: self,
+            action: #selector(revealDB)
+        )
         showDBBtn.translatesAutoresizingMaskIntoConstraints = false
         showDBBtn.bezelStyle = .rounded
 
-        let clearDBBtn = NSButton(title: "清空历史数据", target: self, action: #selector(clearHistory))
+        let clearDBBtn = NSButton(
+            title: L10n.tr("清空历史数据", "Clear History"),
+            target: self,
+            action: #selector(clearHistory)
+        )
         clearDBBtn.translatesAutoresizingMaskIntoConstraints = false
         clearDBBtn.bezelStyle = .rounded
 
+        let footerSep = NSBox()
+        footerSep.translatesAutoresizingMaskIntoConstraints = false
+        footerSep.boxType = .separator
+
+        let repoLabel = NSTextField(labelWithString: L10n.tr("NetPulse · GitHub 开源项目", "NetPulse · Open Source on GitHub"))
+        repoLabel.translatesAutoresizingMaskIntoConstraints = false
+        repoLabel.font = .systemFont(ofSize: 11.5)
+        repoLabel.textColor = .secondaryLabelColor
+
+        let starBtn = NSButton(
+            title: L10n.tr("点个 Star", "Star on GitHub"),
+            target: self,
+            action: #selector(openGitHubStar)
+        )
+        starBtn.translatesAutoresizingMaskIntoConstraints = false
+        starBtn.bezelStyle = .rounded
+        starBtn.imagePosition = .imageLeading
+        if let starImg = NSImage(systemSymbolName: "star.fill", accessibilityDescription: nil) {
+            let cfg = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
+            starBtn.image = starImg.withSymbolConfiguration(cfg)
+            starBtn.contentTintColor = .systemOrange
+        }
+
         for v in [
-            launchAtLoginCheck, showMenuBarCheck, showStatusBarArrowsCheck, showFloatingCheck,
+            launchAtLoginCheck, showMenuBarCheck, showStatusBarArrowsCheck,
+            showFloatingCheck, showFloatingArrowsCheck,
             compactUnitCheck, bitsUnitCheck, dimIdleCheck,
             highlightCheck, highlightThresholdField, appTrackingCheck, privacyHiddenCheck,
+            languageTitle, languagePopup,
             ifaceTitle, ifaceModePopup, specificIfacePopup,
             proxyTitle, proxyTokensField, proxyHint,
             quotaTitle, dailyLabel, dailyQuotaField, monthlyLabel, monthlyQuotaField,
-            retentionTitle, retentionPopup, showDBBtn, clearDBBtn
+            retentionTitle, retentionPopup, showDBBtn, clearDBBtn,
+            footerSep, repoLabel, starBtn
         ] {
             root.addSubview(v)
         }
@@ -189,7 +304,10 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
             showFloatingCheck.topAnchor.constraint(equalTo: showStatusBarArrowsCheck.bottomAnchor, constant: 8),
             showFloatingCheck.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
 
-            compactUnitCheck.topAnchor.constraint(equalTo: showFloatingCheck.bottomAnchor, constant: 8),
+            showFloatingArrowsCheck.topAnchor.constraint(equalTo: showFloatingCheck.bottomAnchor, constant: 8),
+            showFloatingArrowsCheck.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
+
+            compactUnitCheck.topAnchor.constraint(equalTo: showFloatingArrowsCheck.bottomAnchor, constant: 8),
             compactUnitCheck.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
 
             bitsUnitCheck.topAnchor.constraint(equalTo: compactUnitCheck.bottomAnchor, constant: 8),
@@ -211,19 +329,27 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
             privacyHiddenCheck.topAnchor.constraint(equalTo: appTrackingCheck.bottomAnchor, constant: 8),
             privacyHiddenCheck.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
 
-            ifaceTitle.topAnchor.constraint(equalTo: privacyHiddenCheck.bottomAnchor, constant: 16),
+            languageTitle.topAnchor.constraint(equalTo: privacyHiddenCheck.bottomAnchor, constant: 14),
+            languageTitle.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
+
+            languagePopup.centerYAnchor.constraint(equalTo: languageTitle.centerYAnchor),
+            languagePopup.leadingAnchor.constraint(equalTo: languageTitle.trailingAnchor, constant: 10),
+            languagePopup.widthAnchor.constraint(equalToConstant: 150),
+
+            ifaceTitle.topAnchor.constraint(equalTo: languageTitle.bottomAnchor, constant: 14),
             ifaceTitle.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
 
             ifaceModePopup.topAnchor.constraint(equalTo: ifaceTitle.bottomAnchor, constant: 6),
             ifaceModePopup.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
-            ifaceModePopup.widthAnchor.constraint(equalToConstant: 280),
+            ifaceModePopup.widthAnchor.constraint(equalToConstant: 290),
 
             specificIfacePopup.centerYAnchor.constraint(equalTo: ifaceModePopup.centerYAnchor),
             specificIfacePopup.leadingAnchor.constraint(equalTo: ifaceModePopup.trailingAnchor, constant: 10),
             specificIfacePopup.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -20),
 
-            proxyTitle.topAnchor.constraint(equalTo: ifaceModePopup.bottomAnchor, constant: 16),
+            proxyTitle.topAnchor.constraint(equalTo: ifaceModePopup.bottomAnchor, constant: 14),
             proxyTitle.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
+            proxyTitle.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -20),
 
             proxyTokensField.topAnchor.constraint(equalTo: proxyTitle.bottomAnchor, constant: 6),
             proxyTokensField.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
@@ -233,8 +359,9 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
             proxyHint.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
             proxyHint.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -20),
 
-            quotaTitle.topAnchor.constraint(equalTo: proxyHint.bottomAnchor, constant: 16),
+            quotaTitle.topAnchor.constraint(equalTo: proxyHint.bottomAnchor, constant: 14),
             quotaTitle.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
+            quotaTitle.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -20),
 
             dailyLabel.topAnchor.constraint(equalTo: quotaTitle.bottomAnchor, constant: 8),
             dailyLabel.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
@@ -250,18 +377,28 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
             monthlyQuotaField.leadingAnchor.constraint(equalTo: monthlyLabel.trailingAnchor, constant: 6),
             monthlyQuotaField.widthAnchor.constraint(equalToConstant: 64),
 
-            retentionTitle.topAnchor.constraint(equalTo: dailyLabel.bottomAnchor, constant: 18),
+            retentionTitle.topAnchor.constraint(equalTo: dailyLabel.bottomAnchor, constant: 16),
             retentionTitle.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
 
             retentionPopup.centerYAnchor.constraint(equalTo: retentionTitle.centerYAnchor),
             retentionPopup.leadingAnchor.constraint(equalTo: retentionTitle.trailingAnchor, constant: 10),
-            retentionPopup.widthAnchor.constraint(equalToConstant: 110),
+            retentionPopup.widthAnchor.constraint(equalToConstant: 120),
 
-            showDBBtn.topAnchor.constraint(equalTo: retentionTitle.bottomAnchor, constant: 18),
+            showDBBtn.topAnchor.constraint(equalTo: retentionTitle.bottomAnchor, constant: 16),
             showDBBtn.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
 
             clearDBBtn.centerYAnchor.constraint(equalTo: showDBBtn.centerYAnchor),
-            clearDBBtn.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -20)
+            clearDBBtn.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -20),
+
+            footerSep.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
+            footerSep.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -20),
+            footerSep.bottomAnchor.constraint(equalTo: starBtn.topAnchor, constant: -12),
+
+            repoLabel.centerYAnchor.constraint(equalTo: starBtn.centerYAnchor),
+            repoLabel.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
+
+            starBtn.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -20),
+            starBtn.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -14)
         ])
     }
 
@@ -269,6 +406,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         showMenuBarCheck.state = bridge.showMenuBarSpeed ? .on : .off
         showStatusBarArrowsCheck.state = bridge.showStatusBarArrows ? .on : .off
         showFloatingCheck.state = bridge.showFloatingWindow ? .on : .off
+        showFloatingArrowsCheck.state = bridge.showFloatingArrows ? .on : .off
     }
 
     private func loadValues() {
@@ -282,6 +420,12 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         highlightThresholdField.isEnabled = bridge.highlightHighTraffic
         appTrackingCheck.state = bridge.appTrackingEnabled ? .on : .off
         privacyHiddenCheck.state = bridge.isPrivacyHidden ? .on : .off
+
+        switch bridge.appLanguage {
+        case .system: languagePopup.selectItem(at: 0)
+        case .zhHans: languagePopup.selectItem(at: 1)
+        case .en: languagePopup.selectItem(at: 2)
+        }
 
         let modeIdx = max(0, min(2, Int(bridge.interfaceMode)))
         ifaceModePopup.selectItem(at: modeIdx)
@@ -317,8 +461,11 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         } catch {
             launchAtLoginCheck.state = bridge.launchAtLoginEnabled ? .on : .off
             let alert = NSAlert()
-            alert.messageText = "无法修改开机自启"
-            alert.informativeText = "请先将 NetPulse.app 移入「应用程序」目录后再开启，或检查系统设置中的登录项权限。\n(\(error.localizedDescription))"
+            alert.messageText = L10n.tr("无法修改开机自启", "Cannot Change Launch at Login")
+            alert.informativeText = L10n.tr(
+                "请先将 NetPulse.app 移入「应用程序」目录后再开启，或检查系统设置中的登录项权限。\n(\(error.localizedDescription))",
+                "Please move NetPulse.app to /Applications first, or check Login Items permission in System Settings.\n(\(error.localizedDescription))"
+            )
             alert.runModal()
         }
     }
@@ -327,10 +474,13 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         let want = (showMenuBarCheck.state == .on)
         if !want && !bridge.showFloatingWindow {
             let alert = NSAlert()
-            alert.messageText = "至少需要保留一种网速显示方式"
-            alert.informativeText = "顶部菜单栏与桌面悬浮窗不能同时关闭，否则将无法从桌面打开主面板或偏好设置。"
-            alert.addButton(withTitle: "开启悬浮窗并关闭菜单栏")
-            alert.addButton(withTitle: "取消")
+            alert.messageText = L10n.tr("至少需要保留一种网速显示方式", "At Least One Display Mode Required")
+            alert.informativeText = L10n.tr(
+                "顶部菜单栏与桌面悬浮窗不能同时关闭，否则将无法从桌面打开主面板或偏好设置。",
+                "Menu bar and floating window cannot both be turned off."
+            )
+            alert.addButton(withTitle: L10n.tr("开启悬浮窗并关闭菜单栏", "Enable Floating Window & Hide Menu Bar"))
+            alert.addButton(withTitle: L10n.tr("取消", "Cancel"))
             if alert.runModal() == .alertFirstButtonReturn {
                 bridge.showFloatingWindow = true
                 bridge.showMenuBarSpeed = false
@@ -351,10 +501,13 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         let want = (showFloatingCheck.state == .on)
         if !want && !bridge.showMenuBarSpeed {
             let alert = NSAlert()
-            alert.messageText = "至少需要保留一种网速显示方式"
-            alert.informativeText = "顶部菜单栏与桌面悬浮窗不能同时关闭，否则将无法从桌面打开主面板或偏好设置。"
-            alert.addButton(withTitle: "开启菜单栏并关闭悬浮窗")
-            alert.addButton(withTitle: "取消")
+            alert.messageText = L10n.tr("至少需要保留一种网速显示方式", "At Least One Display Mode Required")
+            alert.informativeText = L10n.tr(
+                "顶部菜单栏与桌面悬浮窗不能同时关闭，否则将无法从桌面打开主面板或偏好设置。",
+                "Menu bar and floating window cannot both be turned off."
+            )
+            alert.addButton(withTitle: L10n.tr("开启菜单栏并关闭悬浮窗", "Enable Menu Bar & Hide Floating Window"))
+            alert.addButton(withTitle: L10n.tr("取消", "Cancel"))
             if alert.runModal() == .alertFirstButtonReturn {
                 bridge.showMenuBarSpeed = true
                 bridge.showFloatingWindow = false
@@ -365,6 +518,10 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
             return
         }
         bridge.showFloatingWindow = want
+    }
+
+    @objc private func showFloatingArrowsToggled() {
+        bridge.showFloatingArrows = (showFloatingArrowsCheck.state == .on)
     }
 
     @objc private func compactUnitsToggled() { bridge.compactStatusUnits = (compactUnitCheck.state == .on) }
@@ -378,6 +535,15 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
 
     @objc private func appTrackingToggled() { bridge.appTrackingEnabled = (appTrackingCheck.state == .on) }
     @objc private func privacyHiddenToggled() { bridge.isPrivacyHidden = (privacyHiddenCheck.state == .on) }
+
+    @objc private func languageChanged() {
+        saveTextFields()
+        switch languagePopup.indexOfSelectedItem {
+        case 1: bridge.appLanguage = .zhHans
+        case 2: bridge.appLanguage = .en
+        default: bridge.appLanguage = .system
+        }
+    }
 
     @objc private func ifaceModeChanged() {
         let idx = ifaceModePopup.indexOfSelectedItem
@@ -428,13 +594,20 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
 
     @objc private func clearHistory() {
         let alert = NSAlert()
-        alert.messageText = "确认清空所有历史流量记录？"
-        alert.informativeText = "该操作不可撤销，会删除 SQLite 数据库中的全部历史记录。"
+        alert.messageText = L10n.tr("确认清空所有历史流量记录？", "Clear All Traffic History?")
+        alert.informativeText = L10n.tr(
+            "该操作不可撤销，会删除 SQLite 数据库中的全部历史记录。",
+            "This cannot be undone and will delete all historical records from the SQLite database."
+        )
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "清空")
-        alert.addButton(withTitle: "取消")
+        alert.addButton(withTitle: L10n.tr("清空", "Clear"))
+        alert.addButton(withTitle: L10n.tr("取消", "Cancel"))
         if alert.runModal() == .alertFirstButtonReturn {
             _ = bridge.clearHistory()
         }
+    }
+
+    @objc private func openGitHubStar() {
+        NSWorkspace.shared.open(Self.repoURL)
     }
 }

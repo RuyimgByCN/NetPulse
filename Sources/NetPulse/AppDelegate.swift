@@ -65,6 +65,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 self.floatingAppListVC?.updateInterfaceSnapshot(self.bridge.latestSnapshot)
             }
         }
+        bridge.onLanguageChanged = { [weak self] in
+            self?.handleLanguageChanged()
+        }
         bridge.start()
         setupSignalHandlers()
 
@@ -147,7 +150,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     private var statusBarWidth: CGFloat {
-        bridge.showStatusBarArrows ? 78 : 68
+        StatusBarView.preferredWidth(
+            compact: bridge.compactStatusUnits,
+            useBits: bridge.useBitsPerSecond,
+            showArrows: bridge.showStatusBarArrows
+        )
     }
 
     private func updateSpeedViews(with snap: np_if_snapshot_t) {
@@ -166,7 +173,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             compact: bridge.compactStatusUnits,
             useBits: bridge.useBitsPerSecond,
             dimIdle: bridge.dimIdleStatusBar,
-            highlightThresholdBps: bridge.highlightThresholdBps
+            highlightThresholdBps: bridge.highlightThresholdBps,
+            showArrows: bridge.showFloatingArrows
         )
     }
 
@@ -178,6 +186,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 updateSpeedViews(with: bridge.latestSnapshot)
             } else if let item = statusItem, item.length != statusBarWidth {
                 item.length = statusBarWidth
+                statusView?.needsDisplay = true
             }
         } else if let item = statusItem {
             popoverReleaseWorkItem?.cancel()
@@ -214,7 +223,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                     compact: bridge.compactStatusUnits,
                     useBits: bridge.useBitsPerSecond,
                     dimIdle: bridge.dimIdleStatusBar,
-                    highlightThresholdBps: bridge.highlightThresholdBps
+                    highlightThresholdBps: bridge.highlightThresholdBps,
+                    showArrows: bridge.showFloatingArrows
                 )
                 floatingWC = wc
                 wc.showFloating()
@@ -389,42 +399,110 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
     }
 
+    private func handleLanguageChanged() {
+        popoverReleaseWorkItem?.cancel()
+        popoverReleaseWorkItem = nil
+        if popover?.isShown == true {
+            popover?.performClose(nil)
+        }
+        popover?.contentViewController = nil
+        popover = nil
+        popoverVC = nil
+
+        floatingPopoverReleaseWorkItem?.cancel()
+        floatingPopoverReleaseWorkItem = nil
+        if floatingPopover?.isShown == true {
+            floatingPopover?.performClose(nil)
+        }
+        floatingPopover?.contentViewController = nil
+        floatingPopover = nil
+        floatingAppListVC = nil
+
+        syncDisplayVisibility()
+        updateSpeedViews(with: bridge.latestSnapshot)
+        statusView?.needsDisplay = true
+        floatingWC?.anchorView.needsDisplay = true
+
+        if let oldPrefs = prefsWC {
+            let topLeft = oldPrefs.window.map { NSPoint(x: $0.frame.minX, y: $0.frame.maxY) }
+            oldPrefs.onClose = nil
+            oldPrefs.close()
+            prefsWC = nil
+            openPreferencesWindow()
+            if let topLeft {
+                prefsWC?.window?.setFrameTopLeftPoint(topLeft)
+            }
+        }
+
+        if let oldHist = historyWC {
+            let frame = oldHist.window?.frame
+            oldHist.onClose = nil
+            oldHist.close()
+            historyWC = nil
+            openHistoryWindow()
+            if let frame {
+                historyWC?.window?.setFrame(frame, display: true)
+            }
+        }
+    }
+
     private func buildContextMenu() -> NSMenu {
         let menu = NSMenu()
-        let pauseTitle = bridge.isPaused ? "恢复监控" : "暂停监控"
+        let pauseTitle = bridge.isPaused
+            ? L10n.tr("恢复监控", "Resume Monitoring")
+            : L10n.tr("暂停监控", "Pause Monitoring")
         let pauseItem = NSMenuItem(title: pauseTitle, action: #selector(togglePauseAction), keyEquivalent: "p")
         pauseItem.target = self
         menu.addItem(pauseItem)
 
         let ip = Formatters.cString(bridge.latestSnapshot.active_ip)
-        let copyIPItem = NSMenuItem(title: ip.isEmpty ? "复制本机 IP（无）" : "复制本机 IP (\(ip))", action: #selector(copyLocalIPAction), keyEquivalent: "")
+        let copyTitle = ip.isEmpty
+            ? L10n.tr("复制本机 IP（无）", "Copy Local IP (None)")
+            : L10n.tr("复制本机 IP (\(ip))", "Copy Local IP (\(ip))")
+        let copyIPItem = NSMenuItem(title: copyTitle, action: #selector(copyLocalIPAction), keyEquivalent: "")
         copyIPItem.target = self
         copyIPItem.isEnabled = !ip.isEmpty
         menu.addItem(copyIPItem)
 
         let modeMenu = NSMenu()
-        let physItem = NSMenuItem(title: "仅物理网卡（防代理翻倍）", action: #selector(selectPhysicalModeAction), keyEquivalent: "")
+        let physItem = NSMenuItem(
+            title: L10n.tr("仅物理网卡（防代理翻倍）", "Physical Interfaces Only"),
+            action: #selector(selectPhysicalModeAction),
+            keyEquivalent: ""
+        )
         physItem.target = self
         physItem.state = bridge.interfaceMode == 0 ? .on : .off
-        let allItem = NSMenuItem(title: "全部非回环网卡", action: #selector(selectAllModeAction), keyEquivalent: "")
+        let allItem = NSMenuItem(
+            title: L10n.tr("全部非回环网卡", "All Non-Loopback Interfaces"),
+            action: #selector(selectAllModeAction),
+            keyEquivalent: ""
+        )
         allItem.target = self
         allItem.state = bridge.interfaceMode == 1 ? .on : .off
         modeMenu.addItem(physItem)
         modeMenu.addItem(allItem)
 
-        let modeParent = NSMenuItem(title: "网卡统计模式", action: nil, keyEquivalent: "")
+        let modeParent = NSMenuItem(title: L10n.tr("网卡统计模式", "Interface Mode"), action: nil, keyEquivalent: "")
         modeParent.submenu = modeMenu
         menu.addItem(modeParent)
 
         menu.addItem(.separator())
 
-        let menuBarItem = NSMenuItem(title: "显示顶部菜单栏网速", action: #selector(toggleMenuBarDisplayAction), keyEquivalent: "")
+        let menuBarItem = NSMenuItem(
+            title: L10n.tr("显示顶部菜单栏网速", "Show Menu Bar Speed"),
+            action: #selector(toggleMenuBarDisplayAction),
+            keyEquivalent: ""
+        )
         menuBarItem.target = self
         menuBarItem.state = bridge.showMenuBarSpeed ? .on : .off
         menuBarItem.isEnabled = !(bridge.showMenuBarSpeed && !bridge.showFloatingWindow)
         menu.addItem(menuBarItem)
 
-        let floatingItem = NSMenuItem(title: "显示桌面悬浮窗", action: #selector(toggleFloatingDisplayAction), keyEquivalent: "")
+        let floatingItem = NSMenuItem(
+            title: L10n.tr("显示桌面悬浮窗", "Show Floating Window"),
+            action: #selector(toggleFloatingDisplayAction),
+            keyEquivalent: ""
+        )
         floatingItem.target = self
         floatingItem.state = bridge.showFloatingWindow ? .on : .off
         floatingItem.isEnabled = !(bridge.showFloatingWindow && !bridge.showMenuBarSpeed)
@@ -432,17 +510,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
         menu.addItem(.separator())
 
-        let histItem = NSMenuItem(title: "历史流量统计...", action: #selector(openHistoryAction), keyEquivalent: "")
+        let histItem = NSMenuItem(
+            title: L10n.tr("历史流量统计...", "Traffic History..."),
+            action: #selector(openHistoryAction),
+            keyEquivalent: ""
+        )
         histItem.target = self
         menu.addItem(histItem)
 
-        let prefsItem = NSMenuItem(title: "偏好设置...", action: #selector(openPreferencesAction), keyEquivalent: ",")
+        let prefsItem = NSMenuItem(
+            title: L10n.tr("偏好设置...", "Preferences..."),
+            action: #selector(openPreferencesAction),
+            keyEquivalent: ","
+        )
         prefsItem.target = self
         menu.addItem(prefsItem)
 
         menu.addItem(.separator())
 
-        let quitItem = NSMenuItem(title: "退出 NetPulse", action: #selector(quitAction), keyEquivalent: "q")
+        let quitItem = NSMenuItem(
+            title: L10n.tr("退出 NetPulse", "Quit NetPulse"),
+            action: #selector(quitAction),
+            keyEquivalent: "q"
+        )
         quitItem.target = self
         menu.addItem(quitItem)
         return menu
