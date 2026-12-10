@@ -1,6 +1,9 @@
 import AppKit
+import CIfSampler
 import CNetCore
+import Darwin
 import Foundation
+import NetPulseShared
 import ServiceManagement
 import UserNotifications
 
@@ -392,6 +395,7 @@ final class NetCoreBridge {
                     }
                 } else {
                     np_nettop_stop(engine)
+                    malloc_zone_pressure_relief(nil, 0)
                 }
             }
             onPreferencesChanged?()
@@ -578,6 +582,7 @@ final class NetCoreBridge {
         }
         pruneIfNeeded(force: false)
         checkQuotas()
+        malloc_zone_pressure_relief(nil, 0)
     }
 
     func toggleProxyClassification(for item: AppTrafficItem) {

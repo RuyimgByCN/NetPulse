@@ -1,6 +1,8 @@
 import AppKit
+import CIfSampler
 import CNetCore
 import Darwin
+import NetPulseShared
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {

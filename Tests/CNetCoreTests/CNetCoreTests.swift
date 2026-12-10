@@ -1,4 +1,5 @@
 import XCTest
+@testable import CIfSampler
 @testable import CNetCore
 
 final class CNetCoreTests: XCTestCase {

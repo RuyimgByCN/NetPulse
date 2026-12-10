@@ -1,5 +1,7 @@
 import AppKit
+import CIfSampler
 import CNetCore
+import NetPulseShared
 
 @MainActor
 final class AppIconCache {
@@ -13,7 +15,7 @@ final class AppIconCache {
     }()
 
     private init() {
-        cache.countLimit = 64
+        cache.countLimit = 32
     }
 
     func clear() {

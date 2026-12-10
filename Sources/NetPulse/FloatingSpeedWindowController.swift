@@ -1,5 +1,6 @@
 import AppKit
 import CoreText
+import NetPulseShared
 
 private final class FloatingSpeedPanel: NSPanel {
     init(contentRect: NSRect) {
@@ -27,11 +28,22 @@ private final class FloatingSpeedPanel: NSPanel {
 final class FloatingSpeedView: NSView {
     private static let horizontalPad: CGFloat = 5.0
     private static let arrowSpacing: CGFloat = 1.5
+    private static let minPausedContentWidth: CGFloat = 38.0
     private static let speedFont: CTFont = NSFont.monospacedDigitSystemFont(ofSize: 9.5, weight: .medium) as CTFont
-    private static let pausedFont: CTFont = NSFont.systemFont(ofSize: 9.5, weight: .medium) as CTFont
-    private static let arrowColumnWidth: CGFloat = ceil(
-        max(measureWidth("↑", font: speedFont), measureWidth("↓", font: speedFont)) + arrowSpacing
-    )
+    private static var cachedPausedFont: CTFont?
+    private static var pausedFont: CTFont {
+        if let f = cachedPausedFont { return f }
+        let f = NSFont.systemFont(ofSize: 9.5, weight: .medium) as CTFont
+        cachedPausedFont = f
+        return f
+    }
+    private static var cachedArrowColumnWidth: CGFloat?
+    private static var arrowColumnWidth: CGFloat {
+        if let w = cachedArrowColumnWidth { return w }
+        let w = ceil(max(measureWidth("↑", font: speedFont), measureWidth("↓", font: speedFont)) + arrowSpacing)
+        cachedArrowColumnWidth = w
+        return w
+    }
 
     private var rxText: String = "0 B/s"
     private var txText: String = "0 B/s"
@@ -80,8 +92,7 @@ final class FloatingSpeedView: NSView {
 
         let maxSpeedWidth = samples.map { measureWidth($0, font: speedFont) }.max() ?? 0
         let arrowWidth = showArrows ? arrowColumnWidth : 0
-        let pausedWidth = measureWidth(L10n.tr("⏸ 已暂停", "Paused"), font: pausedFont)
-        let contentWidth = max(maxSpeedWidth + arrowWidth, pausedWidth)
+        let contentWidth = max(maxSpeedWidth + arrowWidth, minPausedContentWidth)
         return ceil(contentWidth + horizontalPad * 2)
     }
 

@@ -1,5 +1,7 @@
 import AppKit
+import CIfSampler
 import CNetCore
+import NetPulseShared
 
 @MainActor
 final class FloatingAppListViewController: NSViewController, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {

@@ -1,8 +1,8 @@
 import Foundation
 import SystemConfiguration
 
-enum Formatters {
-    static func formatSpeed(_ bps: UInt64, compact: Bool = false, useBits: Bool = false) -> String {
+public enum Formatters {
+    public static func formatSpeed(_ bps: UInt64, compact: Bool = false, useBits: Bool = false) -> String {
         if useBits {
             let bits = bps &* 8
             if bits < 1000 {
@@ -51,7 +51,7 @@ enum Formatters {
     }
 
     /// Splits a speed into (numericValue, unit) matching the big-number + unit display (e.g. ("5", "KB"), ("1.42", "MB")).
-    static func splitSpeed(_ bps: UInt64) -> (value: String, unit: String) {
+    public static func splitSpeed(_ bps: UInt64) -> (value: String, unit: String) {
         if bps == 0 {
             return ("0", "KB")
         }
@@ -76,7 +76,7 @@ enum Formatters {
     }
 
     /// Compact speed without "/s" for AVG and app rows (e.g. "0 KB", "4 KB", "1.2 MB").
-    static func formatSpeedCompactNoPerSec(_ bps: UInt64) -> String {
+    public static func formatSpeedCompactNoPerSec(_ bps: UInt64) -> String {
         if bps == 0 {
             return "0 KB"
         }
@@ -95,7 +95,7 @@ enum Formatters {
         return String(format: "%.2f GB", gb)
     }
 
-    static func formatBytes(_ bytes: UInt64) -> String {
+    public static func formatBytes(_ bytes: UInt64) -> String {
         if bytes < 1024 {
             return "\(bytes) B"
         }
@@ -115,7 +115,7 @@ enum Formatters {
         return String(format: "%.2f TB", tb)
     }
 
-    static func interfaceDisplayName(for bsdName: String) -> String {
+    public static func interfaceDisplayName(for bsdName: String) -> String {
         guard !bsdName.isEmpty else { return L10n.tr("网络", "Network") }
         if let all = SCNetworkInterfaceCopyAll() as? [SCNetworkInterface] {
             for iface in all {
@@ -129,7 +129,7 @@ enum Formatters {
         return bsdName
     }
 
-    static func cString<T>(_ tuple: T) -> String {
+    public static func cString<T>(_ tuple: T) -> String {
         withUnsafePointer(to: tuple) { ptr in
             ptr.withMemoryRebound(to: CChar.self, capacity: MemoryLayout<T>.size) { cstr in
                 String(cString: cstr)

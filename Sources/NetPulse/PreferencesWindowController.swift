@@ -1,4 +1,5 @@
 import AppKit
+import NetPulseShared
 
 @MainActor
 final class PreferencesWindowController: NSWindowController, NSWindowDelegate {

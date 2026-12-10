@@ -1,15 +1,15 @@
 import Foundation
 
-enum AppLanguage: String, CaseIterable {
+public enum AppLanguage: String, CaseIterable {
     case system = "system"
     case zhHans = "zh-Hans"
     case en = "en"
 }
 
-enum L10n {
-    static let languageDefaultsKey = "np_app_language"
+public enum L10n {
+    public static let languageDefaultsKey = "np_app_language"
 
-    static var current: AppLanguage {
+    public static var current: AppLanguage {
         get {
             guard let raw = UserDefaults.standard.string(forKey: languageDefaultsKey),
                   let lang = AppLanguage(rawValue: raw) else {
@@ -22,7 +22,7 @@ enum L10n {
         }
     }
 
-    static var resolvedIsChinese: Bool {
+    public static var resolvedIsChinese: Bool {
         switch current {
         case .zhHans:
             return true
@@ -34,7 +34,7 @@ enum L10n {
         }
     }
 
-    static func tr(_ zh: String, _ en: String) -> String {
+    public static func tr(_ zh: String, _ en: String) -> String {
         resolvedIsChinese ? zh : en
     }
 }

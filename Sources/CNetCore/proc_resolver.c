@@ -7,7 +7,7 @@
 #include <string.h>
 #include <sys/proc_info.h>
 
-#define RESOLVE_CACHE_CAP 256
+#define RESOLVE_CACHE_CAP 97
 #define MAX_CUSTOM_TOKENS 32
 #define MAX_TOKEN_LEN 48
 

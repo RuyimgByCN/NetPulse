@@ -38,7 +38,7 @@ static const char *kSchemaSQL =
     "PRAGMA journal_mode=WAL;"
     "PRAGMA synchronous=NORMAL;"
     "PRAGMA temp_store=MEMORY;"
-    "PRAGMA cache_size=-256;"
+    "PRAGMA cache_size=-128;"
     "PRAGMA mmap_size=0;"
     "CREATE TABLE IF NOT EXISTS traffic_hourly ("
     "  hour_ts INTEGER NOT NULL,"
@@ -339,6 +339,7 @@ bool np_db_flush(np_traffic_db_t *db) {
         sqlite3_exec(db->conn, "ROLLBACK;", NULL, NULL, NULL);
     }
     sqlite3_db_release_memory(db->conn);
+    sqlite3_release_memory(1 << 20);
     pthread_mutex_unlock(&db->db_lock);
     free(batch);
     free(iface_batch);
@@ -408,6 +409,7 @@ uint32_t np_db_query_apps(
 
     sqlite3_finalize(stmt);
     sqlite3_db_release_memory(db->conn);
+    sqlite3_release_memory(1 << 20);
     pthread_mutex_unlock(&db->db_lock);
     return count;
 }
@@ -463,6 +465,7 @@ uint32_t np_db_query_buckets(
 
     sqlite3_finalize(stmt);
     sqlite3_db_release_memory(db->conn);
+    sqlite3_release_memory(1 << 20);
     pthread_mutex_unlock(&db->db_lock);
     return count;
 }
@@ -513,6 +516,7 @@ uint32_t np_db_query_iface_buckets(
 
     sqlite3_finalize(stmt);
     sqlite3_db_release_memory(db->conn);
+    sqlite3_release_memory(1 << 20);
     pthread_mutex_unlock(&db->db_lock);
     return count;
 }
@@ -546,6 +550,7 @@ bool np_db_prune_older_than(np_traffic_db_t *db, int64_t cutoff_ts) {
         }
     }
 
+    sqlite3_db_release_memory(db->conn);
     pthread_mutex_unlock(&db->db_lock);
     return ok;
 }
@@ -555,8 +560,14 @@ bool np_db_clear_all(np_traffic_db_t *db) {
         return false;
     }
     pthread_mutex_lock(&db->dirty_lock);
+    free(db->dirty);
+    db->dirty = NULL;
     db->dirty_count = 0;
+    db->dirty_cap = 0;
+    free(db->iface_dirty);
+    db->iface_dirty = NULL;
     db->iface_dirty_count = 0;
+    db->iface_dirty_cap = 0;
     pthread_mutex_unlock(&db->dirty_lock);
 
     pthread_mutex_lock(&db->db_lock);
@@ -565,6 +576,7 @@ bool np_db_clear_all(np_traffic_db_t *db) {
         return false;
     }
     bool ok = sqlite3_exec(db->conn, "DELETE FROM traffic_hourly; DELETE FROM interface_hourly;", NULL, NULL, NULL) == SQLITE_OK;
+    sqlite3_db_release_memory(db->conn);
     pthread_mutex_unlock(&db->db_lock);
     return ok;
 }

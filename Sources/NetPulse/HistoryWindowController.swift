@@ -1,4 +1,5 @@
 import AppKit
+import NetPulseShared
 
 @MainActor
 private final class TrafficBarChartView: NSView {

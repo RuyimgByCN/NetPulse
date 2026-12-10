@@ -2,14 +2,25 @@ import AppKit
 import CoreText
 
 @MainActor
-final class StatusBarView: NSView {
+public final class StatusBarView: NSView {
     private static let horizontalPad: CGFloat = 1.0
     private static let arrowSpacing: CGFloat = 1.5
+    private static let minPausedContentWidth: CGFloat = 38.0
     private static let speedFont: CTFont = NSFont.monospacedDigitSystemFont(ofSize: 9.5, weight: .medium) as CTFont
-    private static let pausedFont: CTFont = NSFont.systemFont(ofSize: 9.5, weight: .medium) as CTFont
-    private static let arrowColumnWidth: CGFloat = ceil(
-        max(measureWidth("↑", font: speedFont), measureWidth("↓", font: speedFont)) + arrowSpacing
-    )
+    private static var cachedPausedFont: CTFont?
+    private static var pausedFont: CTFont {
+        if let f = cachedPausedFont { return f }
+        let f = NSFont.systemFont(ofSize: 9.5, weight: .medium) as CTFont
+        cachedPausedFont = f
+        return f
+    }
+    private static var cachedArrowColumnWidth: CGFloat?
+    private static var arrowColumnWidth: CGFloat {
+        if let w = cachedArrowColumnWidth { return w }
+        let w = ceil(max(measureWidth("↑", font: speedFont), measureWidth("↓", font: speedFont)) + arrowSpacing)
+        cachedArrowColumnWidth = w
+        return w
+    }
 
     private var rxText: String = "0 B/s"
     private var txText: String = "0 B/s"
@@ -20,24 +31,25 @@ final class StatusBarView: NSView {
     private var highlightThresholdBps: UInt64 = 0
     private var showArrows = false
 
-    var onLeftClick: (() -> Void)?
-    var onBuildContextMenu: (() -> NSMenu)?
+    public var onLeftClick: (() -> Void)?
+    public var onBuildContextMenu: (() -> NSMenu)?
+    public var openContextMenuOnLeftClick = false
 
-    override init(frame frameRect: NSRect) {
+    public override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = false
     }
 
-    required init?(coder: NSCoder) {
+    public required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
-    override func viewDidChangeEffectiveAppearance() {
+    public override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         needsDisplay = true
     }
 
-    static func preferredWidth(compact: Bool, useBits: Bool, showArrows: Bool) -> CGFloat {
+    public static func preferredWidth(compact: Bool, useBits: Bool, showArrows: Bool) -> CGFloat {
         let samples: [String]
         switch (useBits, compact) {
         case (true, true):
@@ -52,8 +64,7 @@ final class StatusBarView: NSView {
 
         let maxSpeedWidth = samples.map { measureWidth($0, font: speedFont) }.max() ?? 0
         let arrowWidth = showArrows ? arrowColumnWidth : 0
-        let pausedWidth = measureWidth(L10n.tr("⏸ 已暂停", "Paused"), font: pausedFont)
-        let contentWidth = max(maxSpeedWidth + arrowWidth, pausedWidth)
+        let contentWidth = max(maxSpeedWidth + arrowWidth, minPausedContentWidth)
         return ceil(contentWidth + horizontalPad * 2)
     }
 
@@ -64,7 +75,7 @@ final class StatusBarView: NSView {
         return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
     }
 
-    func setPaused(_ isPaused: Bool) {
+    public func setPaused(_ isPaused: Bool) {
         if paused == isPaused {
             return
         }
@@ -72,7 +83,7 @@ final class StatusBarView: NSView {
         needsDisplay = true
     }
 
-    func update(
+    public func update(
         rxBps: UInt64,
         txBps: UInt64,
         compact: Bool,
@@ -112,7 +123,7 @@ final class StatusBarView: NSView {
         }
     }
 
-    override func draw(_ dirtyRect: NSRect) {
+    public override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
 
@@ -194,15 +205,15 @@ final class StatusBarView: NSView {
         CTLineDraw(line, ctx)
     }
 
-    override func mouseDown(with event: NSEvent) {
-        if event.modifierFlags.contains(.control) {
+    public override func mouseDown(with event: NSEvent) {
+        if openContextMenuOnLeftClick || event.modifierFlags.contains(.control) {
             showContextMenu(with: event)
             return
         }
         onLeftClick?()
     }
 
-    override func rightMouseDown(with event: NSEvent) {
+    public override func rightMouseDown(with event: NSEvent) {
         showContextMenu(with: event)
     }
 

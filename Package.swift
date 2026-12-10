@@ -9,20 +9,38 @@ let package = Package(
     ],
     products: [
         .executable(name: "NetPulse", targets: ["NetPulse"]),
+        .executable(name: "NetPulseLite", targets: ["NetPulseLite"]),
+        .library(name: "CIfSampler", targets: ["CIfSampler"]),
         .library(name: "CNetCore", targets: ["CNetCore"])
     ],
     targets: [
         .target(
+            name: "CIfSampler",
+            path: "Sources/CIfSampler",
+            publicHeadersPath: "include"
+        ),
+        .target(
             name: "CNetCore",
+            dependencies: ["CIfSampler"],
             path: "Sources/CNetCore",
             publicHeadersPath: "include",
             linkerSettings: [
                 .linkedLibrary("sqlite3")
             ]
         ),
+        .target(
+            name: "NetPulseShared",
+            dependencies: ["CIfSampler"],
+            path: "Sources/NetPulseShared",
+            linkerSettings: [
+                .linkedFramework("AppKit"),
+                .linkedFramework("CoreText"),
+                .linkedFramework("SystemConfiguration")
+            ]
+        ),
         .executableTarget(
             name: "NetPulse",
-            dependencies: ["CNetCore"],
+            dependencies: ["CIfSampler", "CNetCore", "NetPulseShared"],
             path: "Sources/NetPulse",
             linkerSettings: [
                 .linkedFramework("AppKit"),
@@ -34,9 +52,19 @@ let package = Package(
                 .linkedFramework("UserNotifications")
             ]
         ),
+        .executableTarget(
+            name: "NetPulseLite",
+            dependencies: ["CIfSampler", "NetPulseShared"],
+            path: "Sources/NetPulseLite",
+            linkerSettings: [
+                .linkedFramework("AppKit"),
+                .linkedFramework("ServiceManagement"),
+                .linkedFramework("SystemConfiguration")
+            ]
+        ),
         .testTarget(
             name: "CNetCoreTests",
-            dependencies: ["CNetCore"],
+            dependencies: ["CIfSampler", "CNetCore"],
             path: "Tests/CNetCoreTests"
         )
     ]

@@ -1,4 +1,4 @@
-#include "CNetCore.h"
+#include "CIfSampler.h"
 
 #include <arpa/inet.h>
 #include <ifaddrs.h>

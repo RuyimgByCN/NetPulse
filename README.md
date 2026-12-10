@@ -2,7 +2,7 @@
 
 极致低内存、高性能的 macOS 原生菜单栏实时网速与应用流量监控工具。
 
-底层采集与 SQLite 存储使用 **C 语言（`CNetCore`）** 实现，界面使用 **纯 AppKit + CoreGraphics + CoreText** 构建，零 SwiftUI / 第三方依赖，常驻真实内存（Physical Footprint）实测仅 **~14 MB**。
+底层采集与 SQLite 存储使用 **C 语言（`CNetCore`）** 实现，界面使用 **纯 AppKit + CoreGraphics + CoreText** 构建，零 SwiftUI / 第三方依赖，常驻真实内存（Physical Footprint）实测仅 **~12 MB**。
 
 ## 核心特性
 
@@ -17,18 +17,24 @@
 - **每日 / 每月流量配额提醒**：达到设定上限的 80% / 100% 时发送原生 macOS 通知。
 - **覆盖更新友好**：新版本启动时自动优雅退出旧实例，防止多开与双图标。
 
+## 版本说明
+
+- **NetPulse（完整版）**：实时网速、悬浮窗、单应用流量追踪、24H / 历史统计与双出口检测。
+- **NetPulse Lite（极简精简版）**：仅保留顶部菜单栏实时网速与快捷菜单（物理网卡防翻倍、单位/紧凑/箭头开关、暂停、开机自启、中英文切换），无 `nettop` 进程采集与 SQLite 数据库。
+
 ## 下载与安装
 
 前往 [Releases](https://github.com/RuyimgByCN/NetPulse/releases) 下载对应架构的 DMG 安装包：
 
-- `NetPulse-universal.dmg`：通用架构（Apple Silicon + Intel）
-- `NetPulse-arm64.dmg`：仅 Apple Silicon（M 系列）
-- `NetPulse-x86_64.dmg`：仅 Intel Mac
+- 完整版：`NetPulse-universal.dmg` / `NetPulse-arm64.dmg` / `NetPulse-x86_64.dmg`
+- 精简版：`NetPulseLite-universal.dmg` / `NetPulseLite-arm64.dmg` / `NetPulseLite-x86_64.dmg`
 
-将 `NetPulse.app` 拖入「应用程序」即可使用。由于采用本地 ad-hoc 签名，首次打开若遇到系统提示“无法验证开发者”或“已损坏”，可执行一次：
+将 `.app` 拖入「应用程序」即可使用。由于采用本地 ad-hoc 签名，首次打开若遇到系统提示“无法验证开发者”或“已损坏”，可执行一次：
 
 ```bash
 xattr -cr /Applications/NetPulse.app
+# 若安装的是精简版：
+xattr -cr "/Applications/NetPulse Lite.app"
 ```
 
 ## 从源码构建
@@ -39,6 +45,9 @@ xattr -cr /Applications/NetPulse.app
 # 运行 C 核心单元测试
 swift test
 
-# 生成图标并打包 universal / arm64 / x86_64 三个 DMG 到 dist/
+# 打包完整版 universal / arm64 / x86_64 DMG 到 dist/
 ./scripts/build_app.sh
+
+# 打包精简版 universal / arm64 / x86_64 DMG 到 dist/
+./scripts/build_lite.sh
 ```

@@ -433,7 +433,7 @@ static void process_line(np_nettop_engine_t *engine, const char *line, size_t le
 
 static void *reader_loop(void *arg) {
     np_nettop_engine_t *engine = (np_nettop_engine_t *)arg;
-    char *read_buf = (char *)malloc(16384);
+    char *read_buf = (char *)malloc(8192);
     if (!read_buf) {
         return NULL;
     }
@@ -496,7 +496,7 @@ static void *reader_loop(void *arg) {
             }
 
             if (pfd.revents & POLLIN) {
-                ssize_t n = read(fd, read_buf + carry, 16383 - carry);
+                ssize_t n = read(fd, read_buf + carry, 8191 - carry);
                 if (n > 0) {
                     size_t total = carry + (size_t)n;
                     size_t line_start = 0;
@@ -510,7 +510,7 @@ static void *reader_loop(void *arg) {
                     if (carry > 0 && line_start > 0) {
                         memmove(read_buf, read_buf + line_start, carry);
                     }
-                    if (carry >= 16383) {
+                    if (carry >= 8191) {
                         carry = 0;
                     }
                 } else if (n < 0 && errno == EINTR) {
@@ -616,6 +616,10 @@ void np_nettop_stop(np_nettop_engine_t *engine) {
 
     pthread_mutex_lock(&engine->state_lock);
     engine->thread_running = false;
+    free(engine->apps);
+    engine->apps = NULL;
+    engine->app_count = 0;
+    engine->app_cap = 0;
     pthread_mutex_unlock(&engine->state_lock);
 }
 
